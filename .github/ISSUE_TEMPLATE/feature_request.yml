@@ -1,0 +1,49 @@
+name: Feature request
+description: Suggest an improvement or a new feature
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the problem first, then your idea. A maintainer will discuss it with you before anyone starts coding.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Who is affected, and what can they not do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: What should change? Mention the pages, tools, endpoints or files involved if you know them.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - Whiteboard (drawing, tools, canvas)
+        - Real-time collaboration (WebSocket)
+        - Pages and UI
+        - Backend (Spring, database)
+        - Sign-in and security
+        - Docs
+        - CI / tooling
+  - type: textarea
+    id: realtime
+    attributes:
+      label: Collaboration
+      description: How should this behave when several people are on the same board?
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to work on this myself

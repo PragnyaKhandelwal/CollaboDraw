@@ -3,6 +3,10 @@
 
 
 
+[![CI](https://github.com/PragnyaKhandelwal/CollaboDraw/actions/workflows/deploy.yml/badge.svg)](https://github.com/PragnyaKhandelwal/CollaboDraw/actions/workflows/deploy.yml) [![Easy issues](https://img.shields.io/github/issues/PragnyaKhandelwal/CollaboDraw/easy?label=easy%20issues&color=0e8a16)](https://github.com/PragnyaKhandelwal/CollaboDraw/labels/easy) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**Want to contribute?** CollaboDraw is a project in **[OSDC Winter of Code 2026](https://woc.osdc.dev)** (15 Dec 2026 – 1 Jan 2027). Read [CONTRIBUTING.md](CONTRIBUTING.md) to get set up, then pick an [`easy` issue](https://github.com/PragnyaKhandelwal/CollaboDraw/labels/easy).
+
 A real-time collaborative whiteboard built with Spring Boot, STOMP over WebSockets, Thymeleaf, and MySQL.
 Multiple users can draw on the same board, see presence and cursor updates, and collaborate live.
 
@@ -165,34 +169,16 @@ Setup (one-time):
 
 ## Contributing
 
-New contributors are welcome.
-
-1. Fork the repo.
-2. Create a branch: `feature/<short-name>` or `fix/<short-name>`.
-3. Keep PRs focused and include testing notes.
-4. Run tests before opening a PR.
-5. Open a Pull Request with screenshots/logs for UI or realtime behavior changes.
-
-For collaboration ideas, check Issues or open a new issue with label suggestion:
-
-- `good first issue`
-- `help wanted`
-- `enhancement`
-
-## Open to Collaborate
-
-If you are interested in collaborating on real-time systems, WebSockets, Spring Boot, or frontend whiteboard UX, feel free to open an issue or PR.
-
-Maintainers are open to:
-
-- feature collaboration
-- bug-fix contributions
-- performance and scalability improvements
+Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers setup (no database or Google credentials needed), the project layout, how to claim an issue and how pull requests are reviewed. Issues for OSDC Winter of Code are labelled `easy`, `medium` or `hard`, and are claimed on [woc.osdc.dev](https://woc.osdc.dev). Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Security Notes
 
 - Do not commit secrets (`.env`, DB credentials, OAuth keys).
 - Use least-privilege DB users in hosted environments.
 - Rotate credentials if exposed.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 CollaboDraw: collaborate visually in real time.

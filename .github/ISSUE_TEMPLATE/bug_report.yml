@@ -1,0 +1,71 @@
+name: Bug report
+description: Something does not work as expected
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please search [existing issues](https://github.com/PragnyaKhandelwal/CollaboDraw/issues) first.
+        **Security problems must not be reported here**: follow [SECURITY.md](https://github.com/PragnyaKhandelwal/CollaboDraw/blob/main/SECURITY.md) instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a board
+        2. Select the sticky note tool
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+  - type: dropdown
+    id: collaboration
+    attributes:
+      label: Does it involve more than one user?
+      description: For example a shared board, live cursors or presence.
+      options:
+        - "No, it happens with one user"
+        - "Yes, it needs two or more users on the same board"
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: Where did you see it?
+      options:
+        - Local, dev profile (H2)
+        - Local, with MySQL
+        - Docker
+        - The live site
+        - Other (describe below)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Operating system, Java version, and browser.
+      placeholder: Windows 11, Java 21.0.5, Chrome 131
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Output of `git rev-parse --short HEAD`, if running from source.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: Paste the server log or browser console output. It is formatted as code automatically.
+      render: shell
