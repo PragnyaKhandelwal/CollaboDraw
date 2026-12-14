@@ -1,0 +1,27 @@
+name: Documentation
+description: Something in the README, docs/ or code comments is missing, wrong or unclear
+body:
+  - type: input
+    id: location
+    attributes:
+      label: Where is it?
+      description: File and section, or a link.
+      placeholder: README.md, "Running it locally"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested change
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would like to work on this myself
