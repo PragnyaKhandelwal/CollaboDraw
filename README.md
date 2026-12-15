@@ -73,21 +73,29 @@ Multiple users can draw on the same board, see presence and cursor updates, and 
 
 ## Environment Variables
 
-Database variables used by `application.properties`:
+Database variables used by `aiven` profile:
 
 - `DB_HOST`, `DB_PORT`, `DB_NAME` (or `AIVEN_HOST`, `AIVEN_PORT`, `AIVEN_DB`)
 - `DB_USER`, `DB_PASS`
 - `SSL_MODE` (default `REQUIRED`)
 
-OAuth variables:
+Google OAuth variables:
 
 - `GOOGLE_CLIENT_ID`
 - `GOOGLE_CLIENT_SECRET`
 
 Important:
 
-- OAuth is currently configured as mandatory at startup in this codebase.
-- If OAuth values are missing, startup may fail.
+- Google OAuth is enabled by default in the `aiven` profile.
+- Google OAuth credentials are required when running with the `aiven` profile.
+- Google OAuth is disabled in the `dev` profile, so local developers do not need Google credentials.
+- Username/password authentication remains available when Google OAuth is disabled.
+
+To run locally without Google credentials:
+
+```bash
+SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
+```
 
 ## Local Run Modes
 
