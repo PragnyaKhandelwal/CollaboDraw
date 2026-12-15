@@ -42,6 +42,9 @@ public class SecurityConfig {
     @Value("${app.remember-me.key:" + DEFAULT_REMEMBER_ME_KEY + "}")
     private String rememberMeKey;
 
+    @Value("${app.oauth.google.enabled:true}")
+    private boolean googleOAuthEnabled;
+
     public SecurityConfig(PreventLoginSwitchFilter preventLoginSwitchFilter) {
         this.preventLoginSwitchFilter = preventLoginSwitchFilter;
     }
@@ -166,12 +169,14 @@ public class SecurityConfig {
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .addFilterBefore(preventLoginSwitchFilter, UsernamePasswordAuthenticationFilter.class);
 
-        // Always configure OAuth2 login. If registrations are missing, startup will surface an error instead of silently bypassing.
-        http.oauth2Login(oauth -> oauth
+        // Configure Google OAuth login only when enabled.
+        if (googleOAuthEnabled){
+            http.oauth2Login(oauth -> oauth
             .loginPage("/auth")
             .defaultSuccessUrl("/home", true)
             .failureUrl("/auth?error=OAuth2%20login%20failed")
         );
+    }
 
         return http.build();
     }

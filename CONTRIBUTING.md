@@ -69,13 +69,13 @@ Open http://localhost:8080 and create an account on the registration page. The H
 
 **Testing real-time features:** register a second account in a private window or another browser, share a board with it, and open the board in both windows. Drawing, cursors and presence should update live in both.
 
-Google sign-in does not work with the placeholder values in `.env`; use the registration form instead. You only need real Google OAuth credentials if your issue is about Google sign-in.
+Google sign-in is disabled when running with the `dev` profile, so you can use the registration form without Google credentials. Google OAuth is enabled by default in the `aiven` profile and requires valid Google OAuth credentials.
 
 ### Common setup problems
 
 | Symptom | Fix |
 |---|---|
-| `Could not resolve placeholder 'GOOGLE_CLIENT_ID'` | `.env` is missing, or you started the app from another folder. Copy `.env.example` to `.env` and run from the repository root. |
+| `Could not resolve placeholder 'GOOGLE_CLIENT_ID'` | Google OAuth is enabled but Google credentials are missing. Configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` for the `aiven` profile. |
 | `Communications link failure`, or a timeout connecting to MySQL | The `dev` profile is not active, so the app is trying the hosted database. Set `SPRING_PROFILES_ACTIVE=dev` as shown above. |
 | `invalid target release: 21` or a similar compiler error | Your `java` is older than 21. Install a Java 21 JDK (for example Eclipse Temurin) and check `java -version` again. |
 | `Port 8080 was already in use` | Stop the other process, or run on another port: `./mvnw spring-boot:run -Dspring-boot.run.arguments=--server.port=8081` |

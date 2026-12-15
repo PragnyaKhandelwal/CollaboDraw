@@ -440,7 +440,7 @@
           <div class="forgot-link" tabindex="0" role="link">Forgot Password?</div>
           <button type="submit" class="form-btn" th:disabled="${!databaseAvailable}">Sign in</button>
           <div class="social-row">
-            <a href="/oauth2/authorization/google" class="social-btn" aria-label="Google login" th:classappend="${!databaseAvailable} ? 'disabled-login' : ''" th:attr="aria-disabled=${!databaseAvailable}">
+            <a href="/oauth2/authorization/google" class="social-btn" aria-label="Google login" th:if="${googleOAuthEnabled}" th:classappend="${!databaseAvailable} ? 'disabled-login' : ''" th:attr="aria-disabled=${!databaseAvailable}">
               <!-- Google SVG -->
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="20" height="20" focusable="false" aria-hidden="true">
                 <path fill="#fbc02d"
