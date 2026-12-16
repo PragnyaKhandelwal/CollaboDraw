@@ -85,11 +85,15 @@ const UIControls = {
     
     document.querySelectorAll('.tool-btn').forEach(btn => {
       btn.classList.remove('active');
+      if (btn.dataset.tool) {
+        btn.setAttribute('aria-pressed', 'false');
+      }
     });
     
     const toolBtn = document.querySelector(`[data-tool="${tool}"]`);
     if (toolBtn) {
       toolBtn.classList.add('active');
+      toolBtn.setAttribute('aria-pressed', 'true');
     }
     
     try {
