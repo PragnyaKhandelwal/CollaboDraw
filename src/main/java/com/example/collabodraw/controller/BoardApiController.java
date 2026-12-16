@@ -140,11 +140,11 @@ public class BoardApiController {
             String name = null;
             if (body != null) {
                 Object n = body.get("name");
-                if (n instanceof String s && !s.isBlank()) {
-                    name = s.trim();
+                if (n instanceof String s) {
+                    name = s;
                 }
             }
-            if (name == null) name = "Untitled Board";
+            name = whiteboardService.normalizeBoardName(name);
 
             WhiteboardDto dto = new WhiteboardDto(name, currentUser.getUserId(), false);
             Board created = whiteboardService.createWhiteboard(dto);
@@ -158,6 +158,9 @@ public class BoardApiController {
                     "id", formatBoardId(created.getBoardId()),
                     "name", created.getBoardName()
             ));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", ex.getMessage()));
         } catch (Exception ex) {
             log.error("Failed to create board", ex);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -269,6 +272,7 @@ public class BoardApiController {
             snapshot.put("elements", body.getOrDefault("elements", ""));
             snapshot.put("settings", body.getOrDefault("settings", new LinkedHashMap<>()));
             String name = (String) body.get("name");
+            String validatedName = name != null ? whiteboardService.normalizeBoardName(name) : null;
             String snapshotJson = objectMapper.writeValueAsString(snapshot);
 
             LocalDateTime expectedLastModified = parseTimestamp((String) body.get("expectedLastModified"));
@@ -282,9 +286,8 @@ public class BoardApiController {
                         "currentLastModified", latest != null && latest.getLastModified() != null ? latest.getLastModified().toString() : null
                 ));
             }
-            if (name != null && !name.isBlank() && !name.equals(board.getBoardName())) {
-                // Update name via repository method
-                // Avoid direct repository access here; reuse service layer if added later.
+            if (validatedName != null && !validatedName.equals(board.getBoardName())) {
+                whiteboardService.renameWhiteboard(numericBoardId, validatedName);
             }
 
             Board updated = whiteboardService.getWhiteboardById(numericBoardId);
@@ -295,6 +298,9 @@ public class BoardApiController {
             ));
         } catch (AccessDeniedException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest()
                     .body(Map.of("success", false, "message", ex.getMessage()));
         } catch (Exception ex) {
             log.error("Failed to save board content", ex);

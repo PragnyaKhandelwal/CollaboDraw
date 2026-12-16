@@ -20,7 +20,9 @@ import java.util.List;
  */
 @Service
 public class WhiteboardService {
-    
+
+    public static final int MAX_BOARD_NAME_LENGTH = 100;
+
     private final BoardRepository boardRepository;
     private final BoardMembershipRepository boardMembershipRepository;
     private final ElementRepository elementRepository;
@@ -36,6 +38,15 @@ public class WhiteboardService {
         this.sessionRoomRepository = sessionRoomRepository;
     }
 
+    public String normalizeBoardName(String name) {
+        String normalized = (name == null || name.isBlank()) ? "Untitled Board" : name.trim();
+        if (normalized.length() > MAX_BOARD_NAME_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Board name must be " + MAX_BOARD_NAME_LENGTH + " characters or fewer");
+        }
+        return normalized;
+    }
+
     public Board createWhiteboard(WhiteboardDto whiteboardDto) {
         Board board = new Board(whiteboardDto.getOwnerId(), whiteboardDto.getName(), whiteboardDto.getIsPublic());
         Long result = boardRepository.save(board);
@@ -44,6 +55,10 @@ public class WhiteboardService {
         }
         board.setBoardId(result);
         return board;
+    }
+
+    public void renameWhiteboard(Long boardId, String name) {
+        boardRepository.updateName(boardId, normalizeBoardName(name));
     }
 
     public List<Board> getWhiteboardsByOwner(Long ownerId) {
