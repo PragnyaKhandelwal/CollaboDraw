@@ -1,9 +1,14 @@
 package com.example.collabodraw.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -21,8 +26,9 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
-import java.io.IOException;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,11 +39,21 @@ public class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
     private static final String DEFAULT_REMEMBER_ME_KEY = "collabodraw-dev-only-change-me";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final PreventLoginSwitchFilter preventLoginSwitchFilter;
 
-    @Value("${app.cors.allowed-origins:http://localhost:8080,http://localhost:3000,http://127.0.0.1:8080}")
+    @Value("${app.cors.allowed-origins:http://localhost:8080,http://localhost:3000,http://localhost:5173,http://127.0.0.1:8080,http://127.0.0.1:3000,http://127.0.0.1:5173,https://*.vercel.app}")
     private String allowedOriginsProperty;
+
+    @Value("${app.frontend-url:}")
+    private String frontendUrl;
+
+    @Value("${app.session.cookie.same-site:${SESSION_COOKIE_SAME_SITE:lax}}")
+    private String sessionCookieSameSite;
+
+    @Value("${app.session.cookie.secure:${SESSION_COOKIE_SECURE:false}}")
+    private boolean sessionCookieSecure;
 
     @Value("${app.remember-me.key:" + DEFAULT_REMEMBER_ME_KEY + "}")
     private String rememberMeKey;
@@ -59,6 +75,37 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+    /**
+     * True when the caller is the standalone SPA (fetch/XHR) rather than a browser form post
+     * from the legacy Thymeleaf pages. The SPA sends Accept: application/json on auth calls.
+     */
+    public static boolean wantsJson(HttpServletRequest request) {
+        String accept = request.getHeader("Accept");
+        if (accept != null && accept.contains("application/json")) {
+            return true;
+        }
+        String requestedWith = request.getHeader("X-Requested-With");
+        return "XMLHttpRequest".equalsIgnoreCase(requestedWith);
+    }
+
+    private String frontendTarget(String path) {
+        if (frontendUrl == null || frontendUrl.isBlank()) {
+            return path;
+        }
+        String base = frontendUrl.trim();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + path;
+    }
+
+    private void writeJson(HttpServletResponse response, HttpStatus status, Map<String, Object> body) throws java.io.IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        JSON.writeValue(response.getWriter(), body);
+    }
+
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            ObjectProvider<ClientRegistrationRepository> clientRegistrations) throws Exception {
@@ -77,6 +124,12 @@ public class SecurityConfig {
         // value for JS-driven requests.
         CsrfTokenRequestAttributeHandler csrfRequestHandler = new CsrfTokenRequestAttributeHandler();
 
+        CookieCsrfTokenRepository csrfTokenRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        csrfTokenRepository.setCookieCustomizer(builder -> builder
+                .sameSite(sessionCookieSameSite)
+                .secure(sessionCookieSecure)
+                .path("/"));
+
         http
             // CSRF is enabled with a JS-readable cookie (XSRF-TOKEN) so the frontend can read
             // it and send it back as the X-XSRF-TOKEN header on state-changing fetch() calls.
@@ -84,13 +137,15 @@ public class SecurityConfig {
             // of their own and are not classic browser form/navigation targets; the WebSocket
             // handshake's allowed-origin check (see WebSocketConfig) is the relevant defense there.
             .csrf(csrf -> csrf
-                .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
+                .csrfTokenRepository(csrfTokenRepository)
                 .csrfTokenRequestHandler(csrfRequestHandler)
                 .ignoringRequestMatchers("/ws/**")
             )
 
             // Authorization rules - ORDER MATTERS!
             .authorizeHttpRequests(authz -> authz
+                // CORS preflight
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 // STATIC RESOURCES FIRST (Most Important!)
                 .requestMatchers("/static/**").permitAll()
                 .requestMatchers("/css/**").permitAll()
@@ -107,8 +162,10 @@ public class SecurityConfig {
                 .requestMatchers("/auth", "/login", "/register").permitAll()
                 .requestMatchers("/ws/**").permitAll()
                 .requestMatchers("/oauth2/**", "/login/oauth2/**").permitAll() // OAuth2 endpoints (safe even if disabled)
+                // Auth endpoints used by the standalone SPA (me/config/csrf/register/logout)
+                .requestMatchers("/api/auth/**").permitAll()
 
-                // Every /api/** route requires authentication; each controller additionally
+                // Every other /api/** route requires authentication; each controller additionally
                 // checks board membership/role before touching board data. There is
                 // intentionally no permitAll() carve-out under /api/** - a prior version of
                 // this file exempted /api/drawings/** and /api/boards/**, which let anyone on
@@ -124,6 +181,10 @@ public class SecurityConfig {
                     new org.springframework.security.web.authentication.HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED),
                     PathPatternRequestMatcher.withDefaults().matcher("/api/**")
                 )
+                .defaultAuthenticationEntryPointFor(
+                    new org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint("/auth"),
+                    PathPatternRequestMatcher.withDefaults().matcher("/**")
+                )
             )
 
             // FORM LOGIN
@@ -131,15 +192,31 @@ public class SecurityConfig {
                 .loginPage("/auth")
                 .loginProcessingUrl("/login")
                 .defaultSuccessUrl("/home", true)
+                .successHandler((request, response, authentication) -> {
+                    if (wantsJson(request)) {
+                        Map<String, Object> body = new LinkedHashMap<>();
+                        body.put("success", true);
+                        body.put("redirect", frontendTarget("/home"));
+                        body.put("username", authentication.getName());
+                        writeJson(response, HttpStatus.OK, body);
+                    } else {
+                        response.sendRedirect("/home");
+                    }
+                })
                 .failureHandler((request, response, exception) -> {
-                    String target = (exception instanceof AuthenticationServiceException ||
-                            (exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException))
-                            ? "/auth?error=dbUnavailable"
-                            : "/auth?error=Invalid%20credentials";
-                    try {
+                    boolean dbUnavailable = exception instanceof AuthenticationServiceException ||
+                            (exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException);
+                    String message = dbUnavailable
+                            ? "Aiven/MySQL is currently unavailable."
+                            : "Invalid username or password. Please try again.";
+                    if (wantsJson(request)) {
+                        Map<String, Object> body = new LinkedHashMap<>();
+                        body.put("success", false);
+                        body.put("message", message);
+                        writeJson(response, HttpStatus.UNAUTHORIZED, body);
+                    } else {
+                        String target = dbUnavailable ? "/auth?error=dbUnavailable" : "/auth?error=Invalid%20credentials";
                         response.sendRedirect(target);
-                    } catch (IOException ex) {
-                        throw new RuntimeException(ex);
                     }
                 })
                 .usernameParameter("username")
@@ -150,10 +227,16 @@ public class SecurityConfig {
             // LOGOUT
             .logout(logout -> logout
                 .logoutUrl("/logout")
-                .logoutSuccessUrl("/auth")
+                .logoutSuccessHandler((request, response, authentication) -> {
+                    if (wantsJson(request)) {
+                        writeJson(response, HttpStatus.OK, Map.of("success", true, "redirect", frontendTarget("/auth")));
+                    } else {
+                        response.sendRedirect(frontendTarget("/auth"));
+                    }
+                })
                 .invalidateHttpSession(true)
                 .clearAuthentication(true)
-                .deleteCookies("JSESSIONID", "XSRF-TOKEN")
+                .deleteCookies("JSESSIONID", "XSRF-TOKEN", "collabodraw-remember-me")
                 .permitAll()
             )
 
@@ -170,32 +253,34 @@ public class SecurityConfig {
             .addFilterBefore(preventLoginSwitchFilter, UsernamePasswordAuthenticationFilter.class);
 
         // Configure Google OAuth login only when enabled.
-        if (googleOAuthEnabled){
+        if (googleOAuthEnabled) {
             http.oauth2Login(oauth -> oauth
-            .loginPage("/auth")
-            .defaultSuccessUrl("/home", true)
-            .failureUrl("/auth?error=OAuth2%20login%20failed")
-        );
-    }
+                .loginPage("/auth")
+                .successHandler((request, response, authentication) ->
+                        response.sendRedirect(frontendTarget("/home")))
+                .failureHandler((request, response, exception) ->
+                        response.sendRedirect(frontendTarget("/auth?error=OAuth2%20login%20failed")))
+            );
+        }
 
         return http.build();
     }
 
     /**
      * CORS configuration. Allowed origins come from a single property (app.cors.allowed-origins,
-     * comma-separated) instead of being duplicated across SecurityConfig and WebConfig with
-     * different, conflicting values. Set ALLOWED_ORIGINS in the deployment environment to
-     * include the production URL (e.g. the Render app URL) alongside local dev origins.
+     * comma-separated, populated from CORS_ALLOWED_ORIGINS / ALLOWED_ORIGINS) instead of being
+     * duplicated across SecurityConfig and WebConfig with different, conflicting values.
+     * Patterns are used so wildcards such as https://*.vercel.app (preview deployments) work.
      */
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        List<String> allowedOrigins = Arrays.stream(allowedOriginsProperty.split(","))
+        List<String> allowedOriginPatterns = Arrays.stream(allowedOriginsProperty.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());
 
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(allowedOrigins);
+        configuration.setAllowedOriginPatterns(allowedOriginPatterns);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
         configuration.setAllowCredentials(true);

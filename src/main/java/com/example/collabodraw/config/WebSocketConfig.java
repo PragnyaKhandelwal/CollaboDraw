@@ -52,6 +52,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toArray(String[]::new);
+        // Native WebSocket endpoint for the standalone SPA (@stomp/stompjs brokerURL -> /ws).
+        registry.addEndpoint("/ws")
+                .setAllowedOriginPatterns(allowedOrigins);
+        // SockJS endpoint kept so the legacy Thymeleaf whiteboard continues to work.
         registry.addEndpoint("/ws")
                 .setAllowedOriginPatterns(allowedOrigins)
                 .withSockJS();

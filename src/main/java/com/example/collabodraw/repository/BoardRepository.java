@@ -35,7 +35,7 @@ public class BoardRepository {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         
         jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"board_id"});
             ps.setLong(1, board.getOwnerId());
             ps.setString(2, board.getBoardName());
             ps.setBoolean(3, board.getIsPublic() != null ? board.getIsPublic() : false);
@@ -93,7 +93,7 @@ public class BoardRepository {
     }
 
     public int countByOwnerInDays(Long ownerId, int days) {
-        String sql = "SELECT COUNT(*) FROM boards WHERE owner_id = ? AND created_at >= NOW() - INTERVAL ? DAY";
+        String sql = "SELECT COUNT(*) FROM boards WHERE owner_id = ? AND created_at >= TIMESTAMPADD(DAY, -?, NOW())";
         Integer c = jdbcTemplate.queryForObject(sql, Integer.class, ownerId, days);
         return c != null ? c : 0;
     }

@@ -175,6 +175,46 @@ public class HomeController {
         }
     }
 
+    /**
+     * JSON payload for the standalone SPA home dashboard.
+     */
+    @GetMapping("/api/home")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> homeData(Authentication authentication) {
+        Map<String, Object> response = new HashMap<>();
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
+            response.put("success", false);
+            response.put("message", "Unauthorized");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+        try {
+            User user = userService.findByUsername(authentication.getName());
+            if (user == null) {
+                response.put("success", false);
+                response.put("message", "User not found");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+            }
+            Map<String, Object> userMap = new HashMap<>();
+            userMap.put("userId", user.getUserId());
+            userMap.put("username", user.getUsername());
+            userMap.put("email", user.getEmail());
+            userMap.put("initials", user.getUsername() != null && user.getUsername().length() >= 2
+                    ? user.getUsername().substring(0, 2).toUpperCase()
+                    : (user.getUsername() != null ? user.getUsername().toUpperCase() : "U"));
+            response.put("success", true);
+            response.put("currentUser", userMap);
+            response.put("whiteboards", whiteboardService.getAccessibleWhiteboards(user.getUserId()));
+            response.put("popularTemplates", templateService.getPopularTemplates(10));
+            return ResponseEntity.ok(response);
+        } catch (Exception e) {
+            log.warn("Error loading home data: {}", e.getMessage());
+            response.put("success", false);
+            response.put("message", "Failed to load dashboard");
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
     @GetMapping("/dashboard")
     public String dashboard() {
         return "redirect:/home";

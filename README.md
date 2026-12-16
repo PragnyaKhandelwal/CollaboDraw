@@ -71,6 +71,63 @@ Multiple users can draw on the same board, see presence and cursor updates, and 
 - Java 21 on PATH (`java -version`)
 - Maven is optional (wrapper included)
 
+## Standalone SPA Frontend (React + Vite + TypeScript)
+
+The user-facing UI is also available as a standalone SPA in `frontend/` (deployed on Vercel) that talks to this Spring Boot backend over CORS-enabled JSON REST endpoints and STOMP-over-WebSocket (`/ws`). The original Thymeleaf UI and routes remain available and unchanged.
+
+### Local development
+
+1. Start the backend (dev profile uses H2 and disables Google OAuth):
+
+```bash
+SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
+```
+
+2. In a second terminal, start the SPA:
+
+```bash
+cd frontend
+cp .env.example .env.local   # optional: defaults already point to localhost:8080
+npm install
+npm run dev
+```
+
+3. Open `http://localhost:5173` (the SPA calls `http://localhost:8080` by default; use matching hostnames for cookies in local dev).
+
+Frontend environment variables (`frontend/.env.local` or Vercel Project Settings):
+
+- `VITE_API_URL` - backend base URL, e.g. `http://localhost:8080` locally or `https://your-backend.onrender.com` in production
+- `VITE_WS_URL` - STOMP WebSocket URL, e.g. `ws://localhost:8080/ws` locally or `wss://your-backend.onrender.com/ws` in production
+
+`frontend/vercel.json` adds SPA rewrites so every route (`/auth`, `/home`, `/board/{boardId}`, `/my-content`, `/settings`, `/templates`, `/shared`) resolves to `index.html`.
+
+### Deploying the SPA on Vercel
+
+1. Import the repository in Vercel and set the project Root Directory to `frontend/`.
+2. Framework preset: Vite. Build command `npm run build`, output directory `dist` (already configured in `frontend/vercel.json`).
+3. Add `VITE_API_URL` and `VITE_WS_URL` environment variables for Production and Preview deployments.
+4. On the Render backend, set:
+   - `FRONTEND_URL` - the Vercel production URL (e.g. `https://collabodraw.vercel.app`)
+   - `CORS_ALLOWED_ORIGINS` - comma-separated origin patterns, e.g. `https://collabodraw.vercel.app,https://*.vercel.app` (wildcard covers PR preview URLs)
+   - `SESSION_COOKIE_SAME_SITE=none` and `SESSION_COOKIE_SECURE=true` for cross-site session cookies on HTTPS
+   - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` - and add the backend OAuth2 callback (`/login/oauth2/code/google`) in Google Cloud Console
+5. Form login, logout and Google OAuth2 redirect back to `FRONTEND_URL`; the SPA exchanges the session cookie and CSRF token via `GET /api/auth/me`.
+
+### SPA REST endpoints
+
+All legacy Thymeleaf routes/controllers are untouched. The following JSON endpoints were added for the SPA:
+
+- `GET /api/auth/me` - auth state, current user, CSRF token, theme, DB/OAuth availability
+- `POST /api/auth/register` - JSON registration
+- `POST /login`, `POST /logout` - existing Spring Security endpoints with `Accept: application/json` (also support legacy form redirects)
+- `GET /api/home` - dashboard data
+- `GET /api/my-content` - personal boards and stats
+- `GET /api/templates` and `POST /api/templates/{templateKey}/use` - template gallery and create-board-from-template
+- `GET /api/settings`, `POST /api/settings/profile|preferences|advanced|notifications/{id}/read|team/invite|team/{userId}/remove` - settings sections
+- Existing endpoints (`/api/shared/data`, `/api/boards/*`, `/api/templates/*`, `/api/notifications/*`, `/api/settings/avatar`, `/api/settings/collaboration/{boardId}`) are reused by the SPA
+
+WebSocket/STOMP protocol is unchanged; `/ws` now accepts both native WebSocket (`@stomp/stompjs`, used by the SPA) and SockJS (legacy UI).
+
 ## Environment Variables
 
 Database variables used by `aiven` profile:
@@ -141,7 +198,8 @@ java -jar .\target\whiteboard-0.0.1-SNAPSHOT.jar
 
 - Public/Auth: `/auth`, `/login`, `/register`
 - App pages: `/home`, `/board/{boardId}`, `/my-content`, `/settings`, `/templates`, `/shared`
-- WebSocket: `/ws`
+- Legacy SPA-compatible aliases: `/mainscreen`, `/whiteboard`, `/boards/open/{id}`, `/boards/shared/open/{id}`, `/templates/use/{key}`
+- WebSocket: `/ws` (native WebSocket and SockJS)
 
 ## Project Structure
 
@@ -157,6 +215,9 @@ Set these environment variables in Render:
 
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`, `SSL_MODE`
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+- `FRONTEND_URL` - base URL of the standalone SPA (OAuth2/form-login/logout redirect target)
+- `CORS_ALLOWED_ORIGINS` - comma-separated allowed HTTP/WebSocket origins (supports wildcard patterns such as `https://*.vercel.app`)
+- `SESSION_COOKIE_SAME_SITE`, `SESSION_COOKIE_SECURE` - cookie attributes for cross-site SPA authentication
 
 Optional alternatives:
 

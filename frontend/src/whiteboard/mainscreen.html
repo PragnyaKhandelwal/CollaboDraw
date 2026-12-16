@@ -1,0 +1,619 @@
+
+    <!-- Tooltip Element -->
+    <div class="tooltip" id="tooltip"></div>
+
+    <!-- Loading Screen -->
+    <div class="loading" id="loading">
+      <div class="spinner"></div>
+    </div>
+
+    <!-- Top Header -->
+    <div class="top-header">
+      <div class="header-left">
+        <div
+          class="logo"
+          onclick="homeButtonClick()"
+          data-tooltip="Go to Dashboard"
+        >
+          <div class="logo-icon">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="2.5" y="4" width="19" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 17v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M6.5 13.5l3.5-5 2.5 3 4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          CollaboDraw
+        </div>
+        <div
+          class="logo shared-session"
+          style="display: none"
+          aria-disabled="true"
+        >
+          <div class="logo-icon">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <rect x="2.5" y="4" width="19" height="13" rx="2.5" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M8 20h8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M12 17v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+              <path d="M6.5 13.5l3.5-5 2.5 3 4-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          CollaboDraw
+        </div>
+        <input
+          type="text"
+          class="board-name"
+          value="Untitled Board"
+          id="boardName"
+          maxlength="100"
+          data-tooltip="Click to rename your board"
+        />
+      </div>
+      <div class="header-center">
+        <div
+          class="save-status"
+          data-tooltip="Board automatically saves every 30 seconds"
+        >
+          <div class="save-indicator"></div>
+          <span id="saveStatus">Auto-saved</span>
+        </div>
+      </div>
+      <div class="header-right">
+        <button
+          id="leaveSessionBtn"
+          class="header-btn leave-session-btn"
+          onclick="leaveSharedSession()"
+          data-tooltip="Leave shared session"
+          style="display: none"
+        >
+          Leave
+        </button>
+        <button
+          class="header-btn"
+          onclick="undo()"
+          data-tooltip="Undo last action<span class='tooltip-shortcut'>Ctrl+Z</span>"
+          aria-label="Undo"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-undo"></use></svg>
+        </button>
+        <button
+          class="header-btn"
+          onclick="redo()"
+          data-tooltip="Redo last undone action<span class='tooltip-shortcut'>Ctrl+Y</span>"
+          aria-label="Redo"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-redo"></use></svg>
+        </button>
+        <button
+          class="header-btn"
+          onclick="shareBoard(window.CD &amp;&amp; window.CD.boardId)"
+          data-tooltip="Share board with others"
+          aria-label="Share board"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-share"></use></svg>
+        </button>
+        <button
+          class="header-btn"
+          onclick="exportBoard()"
+          data-tooltip="Export board as PNG image"
+          aria-label="Export board"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+        </button>
+        <button
+          class="header-btn"
+          onclick="showHelp()"
+          data-tooltip="Keyboard shortcuts help<span class='tooltip-shortcut'>F1</span>"
+          aria-label="Keyboard shortcuts help"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-help"></use></svg>
+        </button>
+        <!-- Notifications dropdown trigger and panel -->
+        <button class="header-btn" id="notifBtn" data-tooltip="Notifications" aria-label="Notifications">
+          <svg class="icon" aria-hidden="true"><use href="#icon-bell"></use></svg>
+        </button>
+        <div
+          id="notifDropdown"
+          style="
+            display: none;
+            position: absolute;
+            top: 56px;
+            right: 16px;
+            background: var(--white);
+            color: var(--text-dark);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            width: 280px;
+            z-index: 1050;
+          "
+        >
+          <div
+            style="
+              padding: 12px 16px;
+              font-weight: 600;
+              border-bottom: 1px solid #f3f4f6;
+            "
+          >
+            Notifications
+          </div>
+          <div id="notifList" style="padding: 12px 16px; font-size: 14px">
+            <div style="margin-bottom: 8px">No new notifications</div>
+            <div style="color: #6b7280">You're all caught up.</div>
+          </div>
+        </div>
+        <div class="user-avatars" id="userAvatars">
+          <!-- Dynamic user avatars will be inserted here -->
+        </div>
+      </div>
+    </div>
+    <!-- Inject current user identity for consistent initials across pages -->
+    <div id="currentUserData" style="display: none"></div>
+
+    <!-- Traybar Toggle Button -->
+    <button
+      class="traybar-toggle"
+      onclick="toggleTraybar()"
+      data-tooltip="Toggle tools panel<span class='tooltip-shortcut'>T</span>"
+      aria-label="Toggle tools panel"
+    >
+      ▶
+    </button>
+
+    <!-- Floating Traybar -->
+    <div class="floating-traybar hidden" id="traybar">
+      <div class="traybar-section">
+        <div class="traybar-group-label">Board Actions</div>
+        <button class="tool-btn" id="btnUndo" data-tooltip="Undo last change<span class='tooltip-shortcut'>Ctrl+Z</span>">
+          <span class="tool-icon">↶</span><span class="tool-label">Undo</span>
+        </button>
+        <button class="tool-btn" id="btnRedo" data-tooltip="Redo last change<span class='tooltip-shortcut'>Ctrl+Y</span>">
+          <span class="tool-icon">↷</span><span class="tool-label">Redo</span>
+        </button>
+        <button class="tool-btn" id="btnSave" data-tooltip="Save board<span class='tooltip-shortcut'>Ctrl+S</span>">
+          <span class="tool-icon"><svg class="icon" aria-hidden="true"><use href="#icon-save"></use></svg></span><span class="tool-label">Save</span>
+        </button>
+      </div>
+      <div class="tool-divider"></div>
+      <div class="traybar-section">
+        <div class="traybar-group-label">Drawing Tools</div>
+        <button class="tool-btn active" data-tool="select" aria-pressed="false" aria-label="Select (V)" data-tooltip="Select and move objects<span class='tooltip-shortcut'>V</span>">
+          <span class="tool-icon">◆</span><span class="tool-label">Select</span>
+        </button>
+        <button class="tool-btn" data-tool="pen" aria-pressed="true" aria-label="Pen (P)" data-tooltip="Draw freehand lines<span class='tooltip-shortcut'>P</span>">
+          <span class="tool-icon"><img src="/images/pencil.png" alt="" /></span><span class="tool-label">Pen</span>
+        </button>
+        <button class="tool-btn" data-tool="highlighter" aria-pressed="false" aria-label="Highlighter (H)" data-tooltip="Highlight with semi-transparent ink<span class='tooltip-shortcut'>H</span>">
+          <span class="tool-icon"><img src="/images/pen-nib.png" alt="" /></span><span class="tool-label">Highlight</span>
+        </button>
+        <button class="tool-btn" data-tool="eraser" aria-pressed="false" aria-label="Eraser (E)" data-tooltip="Erase elements<span class='tooltip-shortcut'>E</span>">
+          <span class="tool-icon"><img src="/images/eraser.png" alt="" /></span><span class="tool-label">Eraser</span>
+        </button>
+      </div>
+      <div class="tool-divider"></div>
+      <div class="traybar-section">
+        <div class="traybar-group-label">Shapes</div>
+        <button class="tool-btn" data-tool="rectangle" aria-pressed="false" aria-label="Rectangle (R)" data-tooltip="Draw rectangles and squares<span class='tooltip-shortcut'>R</span>">
+          <span class="tool-icon"><img src="/images/rectangle-horizontal.png" alt="" /></span><span class="tool-label">Rectangle</span>
+        </button>
+        <button class="tool-btn" data-tool="circle" aria-pressed="false" aria-label="Circle (O)" data-tooltip="Draw circles and ellipses<span class='tooltip-shortcut'>O</span>">
+          <span class="tool-icon"><img src="/images/circle.png" alt="" /></span><span class="tool-label">Circle</span>
+        </button>
+        <button class="tool-btn" data-tool="arrow" aria-pressed="false" aria-label="Arrow (A)" data-tooltip="Draw arrows and connectors<span class='tooltip-shortcut'>A</span>">
+          <span class="tool-icon"><img src="/images/arrow-up-right.png" alt="" /></span><span class="tool-label">Arrow</span>
+        </button>
+        <button class="tool-btn" data-tool="line" aria-pressed="false" aria-label="Line (L)" data-tooltip="Draw straight lines<span class='tooltip-shortcut'>L</span>">
+          <span class="tool-icon"><img src="/images/slash.png" alt="" /></span><span class="tool-label">Line</span>
+        </button>
+      </div>
+      <div class="tool-divider"></div>
+      <div class="traybar-section">
+        <div class="traybar-group-label">Content</div>
+        <button class="tool-btn" data-tool="text" aria-pressed="false" aria-label="Text (T)" data-tooltip="Add text labels<span class='tooltip-shortcut'>T</span>">
+          <span class="tool-icon"><img src="/images/text.png" alt="" /></span><span class="tool-label">Text</span>
+        </button>
+        <button class="tool-btn" data-tool="sticky" aria-pressed="false" aria-label="Sticky Note (S)" data-tooltip="Add sticky notes<span class='tooltip-shortcut'>S</span>">
+          <span class="tool-icon"><img src="/images/file-edit.png" alt="" /></span><span class="tool-label">Sticky Note</span>
+        </button>
+      </div>
+      <div class="tool-divider"></div>
+      <div class="traybar-section">
+        <div class="traybar-group-label">Navigation</div>
+        <button class="tool-btn" data-tool="hand" aria-pressed="false" aria-label="Pan (Space)" data-tooltip="Pan and navigate canvas<span class='tooltip-shortcut'>Space</span>">
+          <span class="tool-icon"><img src="/images/hand-paper.png" alt="" /></span><span class="tool-label">Pan</span>
+        </button>
+        <button class="tool-btn" data-tool="zoom" aria-pressed="false" aria-label="Zoom (Z)" data-tooltip="Click to zoom in, shift+click to zoom out<span class='tooltip-shortcut'>Z</span>">
+          <span class="tool-icon"><img src="/images/search.png" alt="" /></span><span class="tool-label">Zoom</span>
+        </button>
+      </div>
+
+      <!-- Color Picker -->
+      <div class="color-picker" id="colorPicker">
+        <div
+          class="color-option selected"
+          style="background: #000000"
+          data-color="#000000"
+          data-tooltip="Black"
+        ></div>
+        <div
+          class="color-option"
+          style="background: #ef4444"
+          data-color="#ef4444"
+          data-tooltip="Red"
+        ></div>
+        <div
+          class="color-option"
+          style="background: #3b82f6"
+          data-color="#3b82f6"
+          data-tooltip="Blue"
+        ></div>
+        <div
+          class="color-option"
+          style="background: #10b981"
+          data-color="#10b981"
+          data-tooltip="Green"
+        ></div>
+        <div
+          class="color-option"
+          style="background: #f59e0b"
+          data-color="#f59e0b"
+          data-tooltip="Orange"
+        ></div>
+        <div
+          class="color-option"
+          style="background: #8b5cf6"
+          data-color="#8b5cf6"
+          data-tooltip="Purple"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Main Canvas -->
+    <div class="main-canvas" id="mainCanvas">
+      <!-- Hidden file input for imports -->
+      <input
+        type="file"
+        id="importInput"
+        accept="image/png,image/jpeg,image/jpg,image/svg+xml,application/json"
+        style="display: none"
+      />
+      <!-- Drawing Canvas -->
+      <canvas
+        class="drawing-canvas"
+        id="drawingCanvas"
+        width="2000"
+        height="1500"
+      ></canvas>
+
+      <!-- Canvas Toolbar -->
+      <div class="canvas-toolbar">
+        <button
+          class="toolbar-btn"
+          data-action="move"
+          data-tooltip="Move and pan canvas<span class='tooltip-shortcut'>M</span>"
+          aria-label="Move and pan canvas"
+        >
+          <img src="/images/move.png" alt="Move and pan canvas" />
+        </button>
+        <button
+          class="toolbar-btn"
+          data-action="zoom-in"
+          data-tooltip="Zoom in<span class='tooltip-shortcut'>+</span>"
+          aria-label="Zoom in"
+        >
+          <img src="/images/search.png" alt="Zoom in" />
+        </button>
+        <button
+          class="toolbar-btn"
+          data-action="fit"
+          data-tooltip="Fit canvas to screen<span class='tooltip-shortcut'>0</span>"
+          aria-label="Fit canvas to screen"
+        >
+          <img src="/images/apps.png" alt="Fit canvas to screen" />
+        </button>
+        <div style="width: 1px; background: var(--border); margin: 0 4px;"></div>
+        <button
+          class="toolbar-btn"
+          data-action="clear-board"
+          data-tooltip="Clear Board canvas"
+          aria-label="Clear board"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg>
+        </button>
+        <button
+          class="toolbar-btn"
+          data-action="download-image"
+          data-tooltip="Download as PNG"
+          aria-label="Download as PNG"
+        >
+          <svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+        </button>
+      </div>
+
+      <!-- Timer Widget -->
+      <div
+        class="timer-widget"
+        onclick="toggleTimer()"
+        data-tooltip="Session timer - Click to start/stop"
+      >
+        <span id="timerDisplay">00:00</span>
+        <span>•••</span>
+      </div>
+
+      <!-- Zoom Controls -->
+      <div class="zoom-controls">
+        <button
+          class="zoom-btn"
+          onclick="zoomOut()"
+          data-tooltip="Zoom out<span class='tooltip-shortcut'>-</span>"
+          aria-label="Zoom out"
+        >
+          <img src="/images/minus-small.png" alt="Zoom out" />
+        </button>
+        <div
+          class="zoom-level"
+          id="zoomLevel"
+          data-tooltip="Current zoom level"
+        >
+          100%
+        </div>
+        <button
+          class="zoom-btn"
+          onclick="zoomIn()"
+          data-tooltip="Zoom in<span class='tooltip-shortcut'>+</span>"
+          aria-label="Zoom in"
+        >
+          <img src="/images/plus.png" alt="Zoom in" />
+        </button>
+      </div>
+
+      <!-- User Cursors Container -->
+      <div id="userCursors">
+        <!-- Dynamic user cursors will be inserted here -->
+      </div>
+
+      <!-- Canvas Elements Container -->
+      <div id="canvasElements">
+        <!-- Dynamic canvas elements will be inserted here -->
+      </div>
+    </div>
+
+    <!-- Context Menu -->
+    <div class="context-menu" id="contextMenu">
+      <div
+        class="menu-item"
+        data-action="edit"
+        data-tooltip="Edit selected element"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg> Edit
+      </div>
+      <div
+        class="menu-item"
+        data-action="duplicate"
+        data-tooltip="Create a copy"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-copy"></use></svg> Duplicate
+      </div>
+      <div
+        class="menu-item"
+        data-action="copy"
+        data-tooltip="Copy to clipboard<span class='tooltip-shortcut'>Ctrl+C</span>"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-file-text"></use></svg> Copy
+      </div>
+      <div
+        class="menu-item"
+        data-action="paste"
+        data-tooltip="Paste from clipboard<span class='tooltip-shortcut'>Ctrl+V</span>"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-paste"></use></svg> Paste
+      </div>
+      <div class="menu-divider"></div>
+      <div
+        class="menu-item"
+        data-action="bring-front"
+        data-tooltip="Move to front layer"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-arrow-up"></use></svg> Bring to Front
+      </div>
+      <div
+        class="menu-item"
+        data-action="send-back"
+        data-tooltip="Move to back layer"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg> Send to Back
+      </div>
+      <div class="menu-divider"></div>
+      <div
+        class="menu-item"
+        data-action="group"
+        data-tooltip="Group selected elements"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-users"></use></svg> Group
+      </div>
+      <div
+        class="menu-item"
+        data-action="ungroup"
+        data-tooltip="Ungroup selected elements"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-shuffle"></use></svg> Ungroup
+      </div>
+      <div class="menu-divider"></div>
+      <div
+        class="menu-item"
+        data-action="delete"
+        data-tooltip="Delete selected<span class='tooltip-shortcut'>Del</span>"
+      >
+        <svg class="icon" aria-hidden="true"><use href="#icon-trash"></use></svg> Delete
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="right-panel" id="rightPanel">
+      <!-- Properties Panel -->
+      <div class="panel-section properties-panel">
+        <div
+          class="panel-title"
+          data-tooltip="Modify selected element properties"
+        >
+          Properties
+        </div>
+        <div class="property-group">
+          <div class="property-label">Background Color</div>
+          <input
+            type="color"
+            class="property-input"
+            id="bgColor"
+            value="#ffffff"
+            data-tooltip="Change background color"
+          />
+        </div>
+        <div class="property-group">
+          <div class="property-label">Border Color</div>
+          <input
+            type="color"
+            class="property-input"
+            id="borderColor"
+            value="#000000"
+            data-tooltip="Change border color"
+          />
+        </div>
+        <div class="property-group">
+          <div class="property-label">Opacity</div>
+          <input
+            type="range"
+            class="property-slider"
+            id="opacity"
+            min="0"
+            max="100"
+            value="100"
+            data-tooltip="Adjust transparency (0-100%)"
+          />
+        </div>
+      </div>
+
+      <!-- Version History -->
+      <div class="panel-section">
+        <div
+          class="panel-title"
+          data-tooltip="View and restore previous versions"
+        >
+          Version history
+        </div>
+        <div id="versionHistory">
+          <!-- Dynamic version history will be inserted here -->
+        </div>
+      </div>
+
+      <!-- Collaboration -->
+      <div class="panel-section">
+        <div
+          class="panel-title"
+          data-tooltip="See who's currently working on this board"
+        >
+          Active Users
+        </div>
+        <div id="activeUsers">
+          <!-- Dynamic user list will be inserted here -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Notifications -->
+    <div class="notification" id="notification"></div>
+
+    <!-- Keyboard Shortcuts Help -->
+    <div class="shortcuts-help" id="shortcutsHelp">
+      <h3 style="margin-bottom: 16px">Keyboard Shortcuts</h3>
+      <div class="shortcut-item">
+        <span>Select Tool</span>
+        <span class="shortcut-key">V</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Pen Tool</span>
+        <span class="shortcut-key">P</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Text Tool</span>
+        <span class="shortcut-key">T</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Hand Tool</span>
+        <span class="shortcut-key">Space</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Undo</span>
+        <span class="shortcut-key">Ctrl+Z</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Redo</span>
+        <span class="shortcut-key">Ctrl+Y</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Copy</span>
+        <span class="shortcut-key">Ctrl+C</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Paste</span>
+        <span class="shortcut-key">Ctrl+V</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Delete</span>
+        <span class="shortcut-key">Del</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Zoom In</span>
+        <span class="shortcut-key">+</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Zoom Out</span>
+        <span class="shortcut-key">-</span>
+      </div>
+      <div class="shortcut-item">
+        <span>Fit to Screen</span>
+        <span class="shortcut-key">0</span>
+      </div>
+    </div>
+
+    <!-- Connection Overlay -->
+    <div id="connectionOverlay">
+      <div class="connection-box">
+        <div class="connection-spinner"></div>
+        <h3 style="margin-bottom:8px;">Reconnecting...</h3>
+        <p style="color:var(--gray);font-size:14px;">Please wait while we restore your connection.</p>
+      </div>
+    </div>
+
+    
+
+  <!-- Realtime dependencies and client -->
+  
+  
+  
+  
+
+  <!-- Modular Whiteboard Components -->
+  <!-- Load state management first -->
+  
+  
+  <!-- Load individual modules (can be loaded in any order since they depend on AppState) -->
+  
+  
+  
+  
+  
+  
+  
+  
+  <!-- Main orchestrator - loads last -->
+  
+
+  <!-- External JavaScript -->
+  
+
+    <!-- Handle URL Parameters -->
+    <!-- Handle URL Parameters -->
+    
+
+    
+  

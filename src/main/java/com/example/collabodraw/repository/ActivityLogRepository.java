@@ -14,21 +14,21 @@ public class ActivityLogRepository {
     public int countRecentActivityForUserBoards(Long userId, int hours) {
         String sql = "SELECT COUNT(*) FROM activity_log WHERE board_id IN ("
                 + "SELECT board_id FROM board_membership WHERE user_id = ?) "
-                + "AND at_time >= NOW() - INTERVAL ? HOUR";
+                + "AND at_time >= TIMESTAMPADD(HOUR, -?, NOW())";
         Integer c = jdbcTemplate.queryForObject(sql, Integer.class, userId, hours);
         return c != null ? c : 0;
     }
 
     public int countRecentActivityByUser(Long userId, int hours) {
         String sql = "SELECT COUNT(*) FROM activity_log WHERE actor_id = ? "
-                + "AND at_time >= NOW() - INTERVAL ? HOUR";
+                + "AND at_time >= TIMESTAMPADD(HOUR, -?, NOW())";
         Integer c = jdbcTemplate.queryForObject(sql, Integer.class, userId, hours);
         return c != null ? c : 0;
     }
 
     public int countRecentActivityForBoard(Long boardId, int hours) {
         String sql = "SELECT COUNT(*) FROM activity_log WHERE board_id = ? "
-                + "AND at_time >= NOW() - INTERVAL ? HOUR";
+                + "AND at_time >= TIMESTAMPADD(HOUR, -?, NOW())";
         Integer c = jdbcTemplate.queryForObject(sql, Integer.class, boardId, hours);
         return c != null ? c : 0;
     }

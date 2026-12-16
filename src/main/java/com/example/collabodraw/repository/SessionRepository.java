@@ -22,7 +22,7 @@ public class SessionRepository {
         String sql = "INSERT INTO sessions(board_id, user_id, connected_at) VALUES (?,?, NOW())";
         KeyHolder kh = new GeneratedKeyHolder();
         jdbc.update(conn -> {
-            PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = conn.prepareStatement(sql, new String[]{"session_id"});
             ps.setLong(1, boardId);
             ps.setLong(2, userId);
             return ps;

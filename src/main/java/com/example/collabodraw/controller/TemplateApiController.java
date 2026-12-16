@@ -1,9 +1,17 @@
 package com.example.collabodraw.controller;
 
+import com.example.collabodraw.model.dto.WhiteboardDto;
+import com.example.collabodraw.model.entity.Board;
 import com.example.collabodraw.model.entity.Template;
+import com.example.collabodraw.model.entity.User;
+import com.example.collabodraw.service.DashboardRealtimeService;
 import com.example.collabodraw.service.TemplateService;
+import com.example.collabodraw.service.UserService;
+import com.example.collabodraw.service.WhiteboardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -14,9 +22,85 @@ import java.util.Map;
 public class TemplateApiController {
 
     private final TemplateService templateService;
+    private final UserService userService;
+    private final WhiteboardService whiteboardService;
+    private final DashboardRealtimeService dashboardRealtimeService;
 
-    public TemplateApiController(TemplateService templateService) {
+    public TemplateApiController(TemplateService templateService,
+                                 UserService userService,
+                                 WhiteboardService whiteboardService,
+                                 DashboardRealtimeService dashboardRealtimeService) {
         this.templateService = templateService;
+        this.userService = userService;
+        this.whiteboardService = whiteboardService;
+        this.dashboardRealtimeService = dashboardRealtimeService;
+    }
+
+    /**
+     * JSON listing for the standalone SPA templates gallery.
+     */
+    @GetMapping
+    public ResponseEntity<Map<String, Object>> listTemplates() {
+        Map<String, Object> body = new HashMap<>();
+        body.put("success", true);
+        body.put("templates", templateService.getAllTemplates());
+        body.put("totalTemplates", templateService.getTotalTemplateCount());
+        body.put("categories", templateService.getDistinctCategories());
+        return ResponseEntity.ok(body);
+    }
+
+    /**
+     * Create a new board from a template for the authenticated user (SPA flow).
+     * Mirrors the legacy TemplateController GET /templates/use/{templateKey} redirect flow.
+     */
+    @PostMapping("/{templateId}/use")
+    public ResponseEntity<Map<String, Object>> createBoardFromTemplate(@PathVariable String templateId,
+                                                                       Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User user = userService.findByUsername(authentication.getName());
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", "User not found"));
+        }
+        try {
+            try { templateService.incrementUsage(templateId); } catch (Exception ignored) {}
+
+            String templateName = "Template";
+            Template template = templateService.getTemplateByKey(templateId);
+            if (template != null && template.getName() != null && !template.getName().isBlank()) {
+                templateName = template.getName();
+            }
+            WhiteboardDto dto = new WhiteboardDto();
+            dto.setOwnerId(user.getUserId());
+            dto.setName(whiteboardService.normalizeBoardName(templateName + " Board"));
+            dto.setIsPublic(false);
+            Board board = whiteboardService.createWhiteboard(dto);
+            whiteboardService.addUserToWhiteboard(board.getBoardId(), user.getUserId(), "owner");
+            dashboardRealtimeService.publishBoardEvent(board.getBoardId(), "BOARD_CREATED");
+            dashboardRealtimeService.publishUserEvent(user.getUserId(), "BOARD_CREATED", "Board created");
+
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("boardId", board.getBoardId());
+            response.put("id", "board-" + board.getBoardId());
+            response.put("name", board.getBoardName());
+            response.put("templateKey", templateId);
+            return ResponseEntity.ok(response);
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("success", false, "message", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", ex.getMessage()));
+        } catch (Exception ex) {
+            org.slf4j.LoggerFactory.getLogger(TemplateApiController.class).error("Failed to create board from template", ex);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "message", "Failed to create board from template"));
+        }
     }
 
     // Back-compat simple endpoint
