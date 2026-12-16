@@ -488,7 +488,7 @@
       </div>
     </div>
   </div>
-  <script>
+  <script th:inline="javascript">
     // Auth toggle
     const tabLogin = document.getElementById('tab-login');
     const tabSignup = document.getElementById('tab-signup');
@@ -529,8 +529,9 @@
     });
 
     try {
+      const serverTab = /*[[${activeTab}]]*/ null;
       const params = new URLSearchParams(window.location.search);
-      const activeTab = params.get('tab');
+      const activeTab = serverTab || params.get('tab');
       if (activeTab === 'signup') {
         showTab('signup');
       } else {
