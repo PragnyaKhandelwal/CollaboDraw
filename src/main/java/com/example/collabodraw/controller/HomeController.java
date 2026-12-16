@@ -144,7 +144,7 @@ public class HomeController {
             }
             
             // ✅ Use WhiteboardDto with existing createWhiteboard method
-            String boardName = name != null && !name.trim().isEmpty() ? name : "Untitled Board";
+            String boardName = whiteboardService.normalizeBoardName(name);
             WhiteboardDto whiteboardDto = new WhiteboardDto();
             whiteboardDto.setOwnerId(user.getUserId());
             whiteboardDto.setName(boardName);
@@ -163,6 +163,10 @@ public class HomeController {
             
             return ResponseEntity.ok(response);
             
+        } catch (IllegalArgumentException e) {
+            response.put("success", false);
+            response.put("message", e.getMessage());
+            return ResponseEntity.badRequest().body(response);
         } catch (Exception e) {
             log.error("Error creating board", e);
             response.put("success", false);
