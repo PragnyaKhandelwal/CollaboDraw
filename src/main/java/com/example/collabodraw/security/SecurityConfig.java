@@ -42,6 +42,7 @@ public class SecurityConfig {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final PreventLoginSwitchFilter preventLoginSwitchFilter;
+    private final RateLimitFilter rateLimitFilter;
 
     @Value("${app.cors.allowed-origins:http://localhost:8080,http://localhost:3000,http://localhost:5173,http://127.0.0.1:8080,http://127.0.0.1:3000,http://127.0.0.1:5173,https://*.vercel.app}")
     private String allowedOriginsProperty;
@@ -61,9 +62,11 @@ public class SecurityConfig {
     @Value("${app.oauth.google.enabled:true}")
     private boolean googleOAuthEnabled;
 
-    public SecurityConfig(PreventLoginSwitchFilter preventLoginSwitchFilter) {
-        this.preventLoginSwitchFilter = preventLoginSwitchFilter;
-    }
+
+    public SecurityConfig(PreventLoginSwitchFilter preventLoginSwitchFilter,RateLimitFilter rateLimitFilter) {
+    this.preventLoginSwitchFilter = preventLoginSwitchFilter;
+    this.rateLimitFilter = rateLimitFilter;
+}
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -106,6 +109,13 @@ public class SecurityConfig {
         JSON.writeValue(response.getWriter(), body);
     }
 
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
+        org.springframework.boot.web.servlet.FilterRegistrationBean<RateLimitFilter> registration =
+                new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            ObjectProvider<ClientRegistrationRepository> clientRegistrations) throws Exception {
@@ -217,6 +227,21 @@ public class SecurityConfig {
                     } else {
                         String target = dbUnavailable ? "/auth?error=dbUnavailable" : "/auth?error=Invalid%20credentials";
                         response.sendRedirect(target);
+                .successHandler((request, response, authentication) -> {
+                    rateLimitFilter.clearUserLoginFailures(authentication.getName());
+                    response.sendRedirect("/home");
+                })
+                .failureHandler((request, response, exception) -> {
+                    boolean isDbError = exception instanceof AuthenticationServiceException ||(exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException);
+                    if (!isDbError) {
+                        rateLimitFilter.recordFailedLogin(request);
+                    }
+                    String target = isDbError? "/auth?error=dbUnavailable": "/auth?error=Invalid%20credentials";
+                    try {
+                        response.sendRedirect(target);
+                    } 
+                    catch (IOException ex) {
+                        throw new RuntimeException(ex);
                     }
                 })
                 .usernameParameter("username")
@@ -249,9 +274,10 @@ public class SecurityConfig {
             )
 
             // CORS
+            // CORS
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(preventLoginSwitchFilter, UsernamePasswordAuthenticationFilter.class);
-
         // Configure Google OAuth login only when enabled.
         if (googleOAuthEnabled) {
             http.oauth2Login(oauth -> oauth

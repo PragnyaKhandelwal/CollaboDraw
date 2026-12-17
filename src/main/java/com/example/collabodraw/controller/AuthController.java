@@ -1,5 +1,7 @@
 package com.example.collabodraw.controller;
 
+import com.example.collabodraw.security.RateLimitFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import com.example.collabodraw.exception.UserAlreadyExistsException;
 import com.example.collabodraw.model.dto.UserRegistrationDto;
 import com.example.collabodraw.service.DatabaseHealthService;
@@ -39,13 +41,19 @@ public class AuthController {
             @RequestParam(value = "currentUser", required = false) String currentUser,
             @RequestParam(value = "tab", required = false) String tab,
             Authentication authentication,
+            HttpServletRequest request,
             Model model) {
         boolean databaseAvailable = databaseHealthService.refresh();
         model.addAttribute("databaseAvailable", databaseAvailable);
         model.addAttribute("googleOAuthEnabled", googleOAuthEnabled);
         model.addAttribute("databaseMessage", databaseHealthService.getLastStatusMessage());
         model.addAttribute("databaseReason", databaseHealthService.getLastFailureReason());
-        model.addAttribute("activeTab", (tab == null || tab.isBlank()) ? "login" : tab);
+
+        Object rateLimitTab = request.getAttribute(RateLimitFilter.ATTR_RATE_LIMIT_TAB);
+        String resolvedTab = (rateLimitTab instanceof String s && !s.isBlank())
+                ? s
+                : ((tab == null || tab.isBlank()) ? "login" : tab);
+        model.addAttribute("activeTab", resolvedTab);
 
         if (!databaseAvailable && error == null) {
             model.addAttribute("error", "Aiven/MySQL is currently unavailable. " + databaseHealthService.getLastFailureReason());
@@ -59,7 +67,10 @@ public class AuthController {
             model.addAttribute("message", "You are already logged in as " + authentication.getName() + ". Logout first to use another account in this browser.");
         }
 
-        if (error != null) {
+        Object rateLimitError = request.getAttribute(RateLimitFilter.ATTR_RATE_LIMIT_ERROR);
+        if (rateLimitError instanceof String rlMsg && !rlMsg.isBlank()) {
+            model.addAttribute("error", rlMsg);
+        } else if (error != null) {
             if ("dbUnavailable".equals(error)) {
                 model.addAttribute("error", "Aiven/MySQL is currently unavailable. " + databaseHealthService.getLastFailureReason());
             } else if ("alreadyLoggedIn".equals(error)) {
