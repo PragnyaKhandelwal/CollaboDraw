@@ -203,6 +203,7 @@ public class SecurityConfig {
                 .loginProcessingUrl("/login")
                 .defaultSuccessUrl("/home", true)
                 .successHandler((request, response, authentication) -> {
+                    rateLimitFilter.clearUserLoginFailures(authentication.getName());
                     if (wantsJson(request)) {
                         Map<String, Object> body = new LinkedHashMap<>();
                         body.put("success", true);
@@ -216,6 +217,9 @@ public class SecurityConfig {
                 .failureHandler((request, response, exception) -> {
                     boolean dbUnavailable = exception instanceof AuthenticationServiceException ||
                             (exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException);
+                    if (!dbUnavailable) {
+                        rateLimitFilter.recordFailedLogin(request);
+                    }
                     String message = dbUnavailable
                             ? "Aiven/MySQL is currently unavailable."
                             : "Invalid username or password. Please try again.";
@@ -227,21 +231,6 @@ public class SecurityConfig {
                     } else {
                         String target = dbUnavailable ? "/auth?error=dbUnavailable" : "/auth?error=Invalid%20credentials";
                         response.sendRedirect(target);
-                .successHandler((request, response, authentication) -> {
-                    rateLimitFilter.clearUserLoginFailures(authentication.getName());
-                    response.sendRedirect("/home");
-                })
-                .failureHandler((request, response, exception) -> {
-                    boolean isDbError = exception instanceof AuthenticationServiceException ||(exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException);
-                    if (!isDbError) {
-                        rateLimitFilter.recordFailedLogin(request);
-                    }
-                    String target = isDbError? "/auth?error=dbUnavailable": "/auth?error=Invalid%20credentials";
-                    try {
-                        response.sendRedirect(target);
-                    } 
-                    catch (IOException ex) {
-                        throw new RuntimeException(ex);
                     }
                 })
                 .usernameParameter("username")
