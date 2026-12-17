@@ -107,6 +107,33 @@ class AuthRateLimitTest {
     }
 
     @Test
+    void jsonLoginReturnsApiResponsesAndStillRecordsFailedAttempts() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mockMvc.perform(postWithCsrf("/login", "10.0.0.4")
+                            .header("Accept", "application/json")
+                            .param("username", "unknown")
+                            .param("password", "wrong"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.success").value(false));
+        }
+
+        mockMvc.perform(postWithCsrf("/login", "10.0.0.4")
+                        .header("Accept", "application/json")
+                        .param("username", "alice")
+                        .param("password", "secret123"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
+
+        mockMvc.perform(postWithCsrf("/login", "10.0.0.5")
+                        .header("Accept", "application/json")
+                        .param("username", "alice")
+                        .param("password", "secret123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.username").value("alice"));
+    }
+
+    @Test
     void registrationRateLimitReturns429WithRetryAfter() throws Exception {
         for (int i = 0; i < 2; i++) {
             mockMvc.perform(postWithCsrf("/register", "10.0.0.5")

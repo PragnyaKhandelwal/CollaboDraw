@@ -25,6 +25,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -87,8 +88,7 @@ public class SecurityConfig {
         if (accept != null && accept.contains("application/json")) {
             return true;
         }
-        String requestedWith = request.getHeader("X-Requested-With");
-        return "XMLHttpRequest".equalsIgnoreCase(requestedWith);
+        return "XMLHttpRequest".equalsIgnoreCase(request.getHeader("X-Requested-With"));
     }
 
     private String frontendTarget(String path) {
@@ -102,7 +102,8 @@ public class SecurityConfig {
         return base + path;
     }
 
-    private void writeJson(HttpServletResponse response, HttpStatus status, Map<String, Object> body) throws java.io.IOException {
+    private void writeJson(HttpServletResponse response, HttpStatus status, Map<String, Object> body)
+            throws IOException {
         response.setStatus(status.value());
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
