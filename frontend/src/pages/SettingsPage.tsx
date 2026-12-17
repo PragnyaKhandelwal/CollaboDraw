@@ -693,7 +693,7 @@ export default function SettingsPage() {
                     <div className="avatar-overlay">Change</div>
                   </div>
                   <div className="profile-info">
-                    <h2>{cu.username || 'John Doe'}</h2>
+                    <h2>{cu.username || ''}</h2>
                     <p>{cu.email || 'UX Designer'}</p>
                   </div>
                 </div>

@@ -8,6 +8,7 @@ import SharedPage from './pages/SharedPage';
 import SettingsPage from './pages/SettingsPage';
 import BoardPage from './pages/BoardPage';
 import { BoardActionRoute, TemplateUseRoute } from './pages/LegacyActionRoutes';
+import RequireAuth from './components/RequireAuth';
 
 export default function App() {
   return (
@@ -18,23 +19,23 @@ export default function App() {
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="/register" element={<Navigate to="/auth?tab=signup" replace />} />
-        <Route path="/home" element={<HomePage />} />
-        <Route path="/board/:boardId" element={<BoardPage />} />
-        <Route path="/boards/open/:boardId" element={<BoardPage />} />
-        <Route path="/boards/shared/open/:boardId" element={<BoardPage />} />
-        <Route path="/mainscreen" element={<BoardPage />} />
-        <Route path="/whiteboard" element={<BoardPage />} />
-        <Route path="/my-content" element={<MyContentPage />} />
+        <Route path="/home" element={<RequireAuth><HomePage /></RequireAuth>} />
+        <Route path="/board/:boardId" element={<RequireAuth><BoardPage /></RequireAuth>} />
+        <Route path="/boards/open/:boardId" element={<RequireAuth><BoardPage /></RequireAuth>} />
+        <Route path="/boards/shared/open/:boardId" element={<RequireAuth><BoardPage /></RequireAuth>} />
+        <Route path="/mainscreen" element={<RequireAuth><BoardPage /></RequireAuth>} />
+        <Route path="/whiteboard" element={<RequireAuth><BoardPage /></RequireAuth>} />
+        <Route path="/my-content" element={<RequireAuth><MyContentPage /></RequireAuth>} />
         <Route path="/mycontent" element={<Navigate to="/my-content" replace />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/templates" element={<TemplatesPage />} />
-        <Route path="/shared" element={<SharedPage />} />
-        <Route path="/templates/use/:key" element={<TemplateUseRoute />} />
-        <Route path="/boards/duplicate/:id" element={<BoardActionRoute action="duplicate" />} />
-        <Route path="/boards/delete/:id" element={<BoardActionRoute action="delete" />} />
-        <Route path="/boards/copy-shared/:id" element={<BoardActionRoute action="copy-shared" />} />
-        <Route path="/boards/leave/:id" element={<BoardActionRoute action="leave" />} />
-        <Route path="/boards/share/:id" element={<BoardActionRoute action="share" />} />
+        <Route path="/settings" element={<RequireAuth><SettingsPage /></RequireAuth>} />
+        <Route path="/templates" element={<RequireAuth><TemplatesPage /></RequireAuth>} />
+        <Route path="/shared" element={<RequireAuth><SharedPage /></RequireAuth>} />
+        <Route path="/templates/use/:key" element={<RequireAuth><TemplateUseRoute /></RequireAuth>} />
+        <Route path="/boards/duplicate/:id" element={<RequireAuth><BoardActionRoute action="duplicate" /></RequireAuth>} />
+        <Route path="/boards/delete/:id" element={<RequireAuth><BoardActionRoute action="delete" /></RequireAuth>} />
+        <Route path="/boards/copy-shared/:id" element={<RequireAuth><BoardActionRoute action="copy-shared" /></RequireAuth>} />
+        <Route path="/boards/leave/:id" element={<RequireAuth><BoardActionRoute action="leave" /></RequireAuth>} />
+        <Route path="/boards/share/:id" element={<RequireAuth><BoardActionRoute action="share" /></RequireAuth>} />
         <Route path="*" element={<Navigate to="/home" replace />} />
       </Routes>
     </BrowserRouter>
