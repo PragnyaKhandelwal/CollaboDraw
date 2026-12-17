@@ -35,6 +35,7 @@ public class SecurityConfig {
     private static final String DEFAULT_REMEMBER_ME_KEY = "collabodraw-dev-only-change-me";
 
     private final PreventLoginSwitchFilter preventLoginSwitchFilter;
+    private final RateLimitFilter rateLimitFilter;
 
     @Value("${app.cors.allowed-origins:http://localhost:8080,http://localhost:3000,http://127.0.0.1:8080}")
     private String allowedOriginsProperty;
@@ -45,9 +46,11 @@ public class SecurityConfig {
     @Value("${app.oauth.google.enabled:true}")
     private boolean googleOAuthEnabled;
 
-    public SecurityConfig(PreventLoginSwitchFilter preventLoginSwitchFilter) {
-        this.preventLoginSwitchFilter = preventLoginSwitchFilter;
-    }
+
+    public SecurityConfig(PreventLoginSwitchFilter preventLoginSwitchFilter,RateLimitFilter rateLimitFilter) {
+    this.preventLoginSwitchFilter = preventLoginSwitchFilter;
+    this.rateLimitFilter = rateLimitFilter;
+}
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -58,7 +61,13 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
-
+    @Bean
+    public org.springframework.boot.web.servlet.FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
+        org.springframework.boot.web.servlet.FilterRegistrationBean<RateLimitFilter> registration =
+                new org.springframework.boot.web.servlet.FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
                                            ObjectProvider<ClientRegistrationRepository> clientRegistrations) throws Exception {
@@ -130,15 +139,20 @@ public class SecurityConfig {
             .formLogin(form -> form
                 .loginPage("/auth")
                 .loginProcessingUrl("/login")
-                .defaultSuccessUrl("/home", true)
+                .successHandler((request, response, authentication) -> {
+                    rateLimitFilter.clearUserLoginFailures(authentication.getName());
+                    response.sendRedirect("/home");
+                })
                 .failureHandler((request, response, exception) -> {
-                    String target = (exception instanceof AuthenticationServiceException ||
-                            (exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException))
-                            ? "/auth?error=dbUnavailable"
-                            : "/auth?error=Invalid%20credentials";
+                    boolean isDbError = exception instanceof AuthenticationServiceException ||(exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException);
+                    if (!isDbError) {
+                        rateLimitFilter.recordFailedLogin(request);
+                    }
+                    String target = isDbError? "/auth?error=dbUnavailable": "/auth?error=Invalid%20credentials";
                     try {
                         response.sendRedirect(target);
-                    } catch (IOException ex) {
+                    } 
+                    catch (IOException ex) {
                         throw new RuntimeException(ex);
                     }
                 })
@@ -166,9 +180,10 @@ public class SecurityConfig {
             )
 
             // CORS
+            // CORS
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+            .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
             .addFilterBefore(preventLoginSwitchFilter, UsernamePasswordAuthenticationFilter.class);
-
         // Configure Google OAuth login only when enabled.
         if (googleOAuthEnabled){
             http.oauth2Login(oauth -> oauth
