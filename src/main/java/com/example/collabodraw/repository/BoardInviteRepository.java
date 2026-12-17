@@ -32,7 +32,7 @@ public class BoardInviteRepository {
             String sql = "INSERT INTO board_invites (board_id, inviter_id, invitee_id, role, status) VALUES (?,?,?,?, 'pending')";
             KeyHolder keyHolder = new GeneratedKeyHolder();
             jdbcTemplate.update(conn -> {
-                PreparedStatement ps = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+                PreparedStatement ps = conn.prepareStatement(sql, new String[]{"invite_id"});
                 ps.setLong(1, boardId);
                 ps.setLong(2, inviterId);
                 ps.setLong(3, inviteeId);

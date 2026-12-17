@@ -44,12 +44,29 @@ public class PreventLoginSwitchFilter extends OncePerRequestFilter {
         if (attemptedUser != null && !attemptedUser.isBlank()
                 && currentUser != null
                 && !currentUser.equalsIgnoreCase(attemptedUser.trim())) {
+            if (SecurityConfig.wantsJson(request)) {
+                response.setStatus(HttpServletResponse.SC_CONFLICT);
+                response.setContentType("application/json");
+                response.setCharacterEncoding("UTF-8");
+                String encoded = currentUser.replace("\\", "\\\\").replace("\"", "\\\"");
+                response.getWriter().write("{\"success\":false,\"error\":\"alreadyLoggedIn\",\"currentUser\":\"" +
+                        encoded + "\",\"message\":\"Already logged in as another account in this browser session. Please logout first to switch users.\"}");
+                return;
+            }
             String currentEncoded = URLEncoder.encode(currentUser, StandardCharsets.UTF_8);
             response.sendRedirect("/auth?error=alreadyLoggedIn&currentUser=" + currentEncoded);
             return;
         }
 
         // If the same user submits login again while already authenticated, just keep current session.
+        if (SecurityConfig.wantsJson(request)) {
+            response.setStatus(HttpServletResponse.SC_OK);
+            response.setContentType("application/json");
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter().write("{\"success\":true,\"username\":\"" +
+                    currentUser.replace("\\", "\\\\").replace("\"", "\\\"") + "\"}");
+            return;
+        }
         response.sendRedirect("/home");
     }
 }

@@ -283,4 +283,243 @@ public class SettingsController {
         payload.put("latestActivity", latest != null ? latest : "No recent activity");
         return ResponseEntity.ok(payload);
     }
+
+    // ---------------------------------------------------------------------
+    // JSON API endpoints backing the standalone SPA settings page
+    // ---------------------------------------------------------------------
+
+    @GetMapping("/api/settings")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> settingsData(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getName())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User user = userService.findByUsername(authentication.getName());
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of("success", false, "message", "User not found"));
+        }
+        try {
+            Map<String, Object> payload = buildSettingsPayload(user);
+            payload.put("success", true);
+            return ResponseEntity.ok(payload);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "message", "Failed to load settings"));
+        }
+    }
+
+    private Map<String, Object> buildSettingsPayload(User user) {
+        Map<String, Object> payload = new HashMap<>();
+
+        Map<String, Object> currentUser = new HashMap<>();
+        currentUser.put("userId", user.getUserId());
+        currentUser.put("username", user.getUsername());
+        currentUser.put("email", user.getEmail());
+        currentUser.put("initials", user.getUsername() != null && user.getUsername().length() >= 2
+                ? user.getUsername().substring(0, 2).toUpperCase()
+                : (user.getUsername() != null ? user.getUsername().toUpperCase() : "U"));
+        payload.put("currentUser", currentUser);
+
+        UserSettings prefs = settingsService.getOrInitSettings(user.getUserId(), user.getUsername());
+        Map<String, Object> profile = new HashMap<>();
+        profile.put("username", user.getUsername());
+        profile.put("email", user.getEmail());
+        profile.put("displayName", prefs.getDisplayName() != null ? prefs.getDisplayName() : user.getUsername());
+        profile.put("description", prefs.getDescription());
+        profile.put("bio", prefs.getBio());
+        payload.put("profile", profile);
+
+        payload.put("userSettings", prefs);
+
+        Team team = teamService.getOrCreatePersonalTeam(user.getUserId());
+        Map<String, Object> teamMap = new HashMap<>();
+        teamMap.put("teamId", team.getTeamId());
+        teamMap.put("name", team.getName());
+        payload.put("team", teamMap);
+
+        List<Map<String, Object>> members = new java.util.ArrayList<>();
+        for (TeamMember m : teamService.members(team.getTeamId())) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("userId", m.getUserId());
+            item.put("role", m.getRole());
+            item.put("username", m.getFullName());
+            item.put("email", m.getEmail());
+            String uname = m.getFullName() == null ? "U" : m.getFullName();
+            item.put("initials", uname.substring(0, Math.min(2, uname.length())).toUpperCase());
+            members.add(item);
+        }
+        payload.put("teamMembers", members);
+
+        List<Map<String, Object>> notifications = new java.util.ArrayList<>();
+        for (Notification n : notificationService.recentForUser(user.getUserId())) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", n.getId());
+            item.put("type", n.getType());
+            item.put("title", n.getTitle());
+            item.put("message", n.getMessage());
+            item.put("read", n.isRead());
+            item.put("linkUrl", n.getLinkUrl());
+            item.put("boardId", n.getBoardId());
+            item.put("createdAt", n.getCreatedAt());
+            notifications.add(item);
+        }
+        payload.put("notifications", notifications);
+        payload.put("pageTheme", (prefs.getTheme() == null || prefs.getTheme().isBlank()) ? "system" : prefs.getTheme());
+        return payload;
+    }
+
+    @PostMapping("/api/settings/profile")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> updateProfileApi(@RequestBody(required = false) Map<String, Object> body,
+                                                                Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User user = userService.findByUsername(authentication.getName());
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+        }
+        try {
+            if (body != null) {
+                String username = str(body.get("username"));
+                String email = str(body.get("email"));
+                if (username != null && !username.isBlank()) user.setUsername(username.trim());
+                if (email != null && !email.isBlank()) user.setEmail(email.trim());
+                userService.updateUser(user);
+            }
+            UserSettings prefs = settingsService.getOrInitSettings(user.getUserId(), user.getUsername());
+            if (body != null) {
+                if (body.containsKey("displayName")) prefs.setDisplayName(str(body.get("displayName")));
+                if (body.containsKey("description")) prefs.setDescription(str(body.get("description")));
+                if (body.containsKey("bio")) prefs.setBio(str(body.get("bio")));
+            }
+            settingsService.update(prefs);
+            Map<String, Object> payload = buildSettingsPayload(user);
+            payload.put("success", true);
+            payload.put("message", "Profile updated successfully!");
+            return ResponseEntity.ok(payload);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("success", false, "message", "Failed to update profile: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/api/settings/preferences")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> updatePreferencesApi(@RequestBody(required = false) Map<String, Object> body,
+                                                                     Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User user = userService.findByUsername(authentication.getName());
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+        }
+        UserSettings existing = settingsService.getOrInitSettings(user.getUserId(), user.getUsername());
+        if (body != null) {
+            if (body.containsKey("emailNotifications")) existing.setEmailNotifications(bool(body.get("emailNotifications")));
+            if (body.containsKey("pushNotifications")) existing.setPushNotifications(bool(body.get("pushNotifications")));
+            if (body.containsKey("boardUpdates")) existing.setBoardUpdates(bool(body.get("boardUpdates")));
+            if (body.containsKey("mentions")) existing.setMentions(bool(body.get("mentions")));
+            if (body.containsKey("marketingEmails")) existing.setMarketingEmails(bool(body.get("marketingEmails")));
+        }
+        settingsService.update(existing);
+        Map<String, Object> payload = buildSettingsPayload(user);
+        payload.put("success", true);
+        payload.put("message", "Preferences updated");
+        return ResponseEntity.ok(payload);
+    }
+
+    @PostMapping("/api/settings/advanced")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> updateAdvancedApi(@RequestBody(required = false) Map<String, Object> body,
+                                                                 Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User user = userService.findByUsername(authentication.getName());
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+        }
+        UserSettings existing = settingsService.getOrInitSettings(user.getUserId(), user.getUsername());
+        if (body != null) {
+            if (body.containsKey("theme")) existing.setTheme(str(body.get("theme")));
+            if (body.containsKey("language")) existing.setLanguage(str(body.get("language")));
+            if (body.containsKey("timezone")) existing.setTimezone(str(body.get("timezone")));
+            if (body.containsKey("twoFactorEnabled")) existing.setTwoFactorEnabled(bool(body.get("twoFactorEnabled")));
+        }
+        settingsService.update(existing);
+        Map<String, Object> payload = buildSettingsPayload(user);
+        payload.put("success", true);
+        payload.put("message", "Advanced settings updated");
+        return ResponseEntity.ok(payload);
+    }
+
+    @PostMapping("/api/settings/notifications/{id}/read")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> markNotificationReadApi(@PathVariable("id") Long id,
+                                                                       Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User user = userService.findByUsername(authentication.getName());
+        if (user != null) notificationService.markRead(user.getUserId(), id);
+        return ResponseEntity.ok(Map.of("success", true));
+    }
+
+    @PostMapping("/api/settings/team/invite")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> inviteToTeamApi(@RequestBody(required = false) Map<String, Object> body,
+                                                               Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User current = userService.findByUsername(authentication.getName());
+        if (current == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("success", false, "message", "User not found"));
+        }
+        String email = body != null ? str(body.get("email")) : null;
+        String inviteUsername = body != null ? str(body.get("username")) : null;
+        String role = body != null && str(body.get("role")) != null ? str(body.get("role")) : "member";
+        User target = null;
+        if (email != null && !email.isBlank()) target = userService.findByEmail(email.trim());
+        if (target == null && inviteUsername != null && !inviteUsername.isBlank()) target = userService.findByUsername(inviteUsername.trim());
+        if (target == null) {
+            return ResponseEntity.badRequest().body(Map.of("success", false, "message", "User not found for invite"));
+        }
+        Team team = teamService.getOrCreatePersonalTeam(current.getUserId());
+        teamService.addMember(team.getTeamId(), target.getUserId(), role);
+        notificationService.create(target.getUserId(), "invite", "Team invite",
+                current.getUsername() + " added you to their team", null, null);
+        return ResponseEntity.ok(Map.of("success", true,
+                "message", "Invited " + (target.getUsername() != null ? target.getUsername() : target.getEmail())));
+    }
+
+    @PostMapping("/api/settings/team/{userId}/remove")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> removeFromTeamApi(@PathVariable("userId") Long userId,
+                                                                 Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "message", "Unauthorized"));
+        }
+        User current = userService.findByUsername(authentication.getName());
+        if (current != null) {
+            Team team = teamService.getOrCreatePersonalTeam(current.getUserId());
+            teamService.removeMember(team.getTeamId(), userId);
+        }
+        return ResponseEntity.ok(Map.of("success", true, "message", "Removed member from team"));
+    }
+
+    private String str(Object value) {
+        return value == null ? null : String.valueOf(value);
+    }
+
+    private boolean bool(Object value) {
+        if (value instanceof Boolean b) return b;
+        if (value instanceof Number n) return n.intValue() != 0;
+        return value != null && Boolean.parseBoolean(String.valueOf(value));
+    }
 }

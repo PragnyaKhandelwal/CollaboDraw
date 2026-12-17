@@ -112,7 +112,7 @@ public class BoardRepository {
     }
 
     public int countByOwnerInDays(Long ownerId, int days) {
-        String sql = "SELECT COUNT(*) FROM boards WHERE owner_id = ? AND created_at >= NOW() - INTERVAL ? DAY";
+        String sql = "SELECT COUNT(*) FROM boards WHERE owner_id = ? AND created_at >= TIMESTAMPADD(DAY, -?, NOW())";
         Integer c = jdbcTemplate.queryForObject(sql, Integer.class, ownerId, days);
         return c != null ? c : 0;
     }

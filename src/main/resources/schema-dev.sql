@@ -1,8 +1,8 @@
 -- H2 schema for local interactive dev (SPRING_PROFILES_ACTIVE=dev). Mirrors the full table
 -- set from collaborative_workspace_mysql.sql so every page/feature works against the
 -- in-memory DB, not just the subset exercised by tests (see src/test/resources/schema.sql).
--- ENUM columns become VARCHAR and JSON columns become strings (CLOB for large board snapshots), as
--- in src/test/resources/schema.sql, since application code only ever treats them
+-- ENUM columns become VARCHAR and JSON columns become VARCHAR(65535), same simplification
+-- src/test/resources/schema.sql already makes, since application code only ever treats them
 -- as strings. Triggers/procedures/views are DB-side automation the app never relies on -
 -- equivalent behavior (e.g. owner membership on board creation) is done explicitly in Java -
 -- so they're left out rather than ported to H2's different trigger/procedure syntax.
@@ -112,7 +112,7 @@ CREATE TABLE elements (
     creator_id INT NOT NULL,
     type VARCHAR(30) NOT NULL,
     z_order INT DEFAULT 0,
-    data CLOB,
+    data LONGTEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (board_id) REFERENCES boards(board_id) ON DELETE CASCADE,
@@ -125,7 +125,7 @@ CREATE TABLE element_versions (
     board_id INT NOT NULL,
     editor_id INT NOT NULL,
     version_num INT NOT NULL,
-    data VARCHAR(65535),
+    data LONGTEXT,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (element_id) REFERENCES elements(element_id) ON DELETE CASCADE,
     FOREIGN KEY (board_id) REFERENCES boards(board_id) ON DELETE CASCADE,
