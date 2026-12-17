@@ -34,7 +34,7 @@ public class ElementRepository {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         
         jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"element_id"});
             ps.setLong(1, element.getBoardId());
             ps.setLong(2, element.getCreatorId());
             ps.setString(3, element.getType());
@@ -137,7 +137,7 @@ public class ElementRepository {
         String ins = "INSERT INTO elements (board_id, creator_id, type, z_order, data) VALUES (?, ?, 'snapshot', 0, ?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(ins, Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = connection.prepareStatement(ins, new String[]{"element_id"});
             ps.setLong(1, boardId);
             ps.setLong(2, userId);
             ps.setString(3, dataJson);

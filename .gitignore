@@ -2,6 +2,7 @@
 scripts/cloud-sql-proxy/
 *.json
 !src/main/resources/static/manifest.json
+!frontend/**/*.json
 *.pem
 *.p12
 HELP.md

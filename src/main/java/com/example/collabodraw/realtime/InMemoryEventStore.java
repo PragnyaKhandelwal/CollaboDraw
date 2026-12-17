@@ -21,13 +21,14 @@ public class InMemoryEventStore implements EventStore {
     public void addEvent(Long boardId, Map<String, Object> event) {
         if (boardId == null || event == null) return;
         List<Map<String, Object>> list = boardEvents.computeIfAbsent(boardId, k -> new CopyOnWriteArrayList<>());
-        list.add(event);
-        // Trim if oversized. A single subList().clear() call is one structural change on the
-        // backing array (CopyOnWriteArrayList copies once), unlike removing index 0 in a loop
-        // which would copy the whole backing array on every single removal (O(n^2) overall).
-        int overflow = list.size() - MAX_EVENTS_PER_BOARD;
-        if (overflow > 0) {
-            list.subList(0, overflow).clear();
+        // Serialize add + trim so concurrent STOMP handler threads cannot interleave a
+        // structural change with subList().clear() (which threw ConcurrentModificationException).
+        synchronized (list) {
+            list.add(event);
+            int overflow = list.size() - MAX_EVENTS_PER_BOARD;
+            if (overflow > 0) {
+                list.subList(0, overflow).clear();
+            }
         }
     }
 

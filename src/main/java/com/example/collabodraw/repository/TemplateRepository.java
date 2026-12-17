@@ -35,7 +35,7 @@ public class TemplateRepository {
                 "VALUES (?,?,?,?,?,?,?,?,?)";
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbcTemplate.update(con -> {
-            PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = con.prepareStatement(sql, new String[]{"template_id"});
             ps.setString(1, t.getTemplateKey());
             ps.setString(2, t.getName());
             ps.setString(3, t.getDescription());

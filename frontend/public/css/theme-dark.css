@@ -1,0 +1,108 @@
+/**
+ * theme-dark.css - shared dark-mode overrides.
+ *
+ * Every page defines its palette as CSS custom properties on :root (verified: home.html,
+ * my-content.html, settings.html, templates.html and shared.html use an identical variable
+ * set; mainscreen.html uses an overlapping-but-differently-named set). Declaring an override
+ * for a variable a given page doesn't use is a harmless no-op, so this one file covers all of
+ * them rather than shipping a per-page stylesheet.
+ *
+ * Applies automatically when the OS is in dark mode (prefers-color-scheme) AND the user
+ * hasn't explicitly chosen "light", or unconditionally when the user has explicitly chosen
+ * "dark" in Settings (data-theme="dark", set server-side - see GlobalModelAttributes).
+ *
+ * v2: the first pass missed two things, caught after actually looking at it rendered -
+ * (1) --sidebar-bg/--dark-green (the sidebar and whiteboard header) were never overridden at
+ * all, so they stayed the same bright light-mode green next to an otherwise-dark page instead
+ * of reading as an intentional accent; (2) several surfaces across the templates hardcode
+ * "background: white" directly in their <style> blocks instead of using var(--white), so this
+ * file's override never reached them - those call sites were switched to var(--white) in the
+ * templates themselves. JS-generated dialogs were similarly switched from hardcoded hex to
+ * var() references so they inherit dark mode for free, same as everything else.
+ */
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    /* home/my-content/settings/templates/shared naming */
+    --main-bg: #10151b;
+    --white: #1b222b;
+    --light-gray: #242c37;
+    --gray: #9aa4b2;
+    --border: #2c3542;
+    --text-dark: #e8edf3;
+    --sidebar-bg: #0a2e22;
+    --sidebar-text: #d8f5e8;
+
+    /* mainscreen naming (overlaps with the above where names match) */
+    --light-bg: #10151b;
+    --dark-green: #0a2e22;
+    --tooltip-bg: #05100c;
+
+    /* auth naming */
+    --card-bg: rgba(20, 25, 31, 0.72);
+
+    /* semantic accents, brightened slightly for contrast on a dark ground */
+    --blue: #6ea8ff;
+    --purple: #b199ff;
+    --orange: #ffbe5c;
+    --red: #ff8a80;
+  }
+
+  :root:not([data-theme="light"]) body {
+    background: var(--main-bg, #10151b);
+    color: var(--text-dark, #e8edf3);
+  }
+
+  /* Monochrome PNG toolbar/header icons are baked black-on-transparent, so they'd otherwise
+     disappear against a dark surface - flip them light. Doesn't touch photo/avatar/logo
+     images, only icon-holding containers. */
+  :root:not([data-theme="light"]) .tool-icon img,
+  :root:not([data-theme="light"]) .header-btn img,
+  :root:not([data-theme="light"]) .toolbar-btn img,
+  :root:not([data-theme="light"]) .canvas-toolbar img,
+  :root:not([data-theme="light"]) .floating-traybar img,
+  :root:not([data-theme="light"]) .action-icon img {
+    filter: invert(1) brightness(1.7);
+  }
+}
+
+:root[data-theme="dark"] {
+  --main-bg: #10151b;
+  --white: #1b222b;
+  --light-gray: #242c37;
+  --gray: #9aa4b2;
+  --border: #2c3542;
+  --text-dark: #e8edf3;
+  --sidebar-bg: #0a2e22;
+  --sidebar-text: #d8f5e8;
+
+  --light-bg: #10151b;
+  --dark-green: #0a2e22;
+  --tooltip-bg: #05100c;
+
+  --card-bg: rgba(20, 25, 31, 0.72);
+
+  --blue: #6ea8ff;
+  --purple: #b199ff;
+  --orange: #ffbe5c;
+  --red: #ff8a80;
+}
+
+:root[data-theme="dark"] body {
+  background: var(--main-bg, #10151b);
+  color: var(--text-dark, #e8edf3);
+}
+
+:root[data-theme="dark"] .tool-icon img,
+:root[data-theme="dark"] .header-btn img,
+:root[data-theme="dark"] .toolbar-btn img,
+:root[data-theme="dark"] .canvas-toolbar img,
+:root[data-theme="dark"] .floating-traybar img,
+:root[data-theme="dark"] .action-icon img {
+  filter: invert(1) brightness(1.7);
+}
+
+/* The drawing canvas itself intentionally stays light in both themes - it's the "paper", and
+   most people's saved strokes use black/dark ink that would go invisible on a dark canvas.
+   This mirrors how Figma/Sketch/most whiteboard tools handle dark mode: dark chrome, light
+   canvas. #drawingCanvas/#mainCanvas keep their own hardcoded white and are not touched here. */
