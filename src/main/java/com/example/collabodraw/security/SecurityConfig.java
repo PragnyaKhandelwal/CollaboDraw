@@ -1,9 +1,13 @@
 package com.example.collabodraw.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -20,9 +24,10 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import java.util.Arrays;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,6 +38,7 @@ public class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
     private static final String DEFAULT_REMEMBER_ME_KEY = "collabodraw-dev-only-change-me";
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     private final PreventLoginSwitchFilter preventLoginSwitchFilter;
     private final RateLimitFilter rateLimitFilter;
@@ -42,6 +48,9 @@ public class SecurityConfig {
 
     @Value("${app.remember-me.key:" + DEFAULT_REMEMBER_ME_KEY + "}")
     private String rememberMeKey;
+
+    @Value("${app.frontend-url:}")
+    private String frontendUrl;
 
     @Value("${app.oauth.google.enabled:true}")
     private boolean googleOAuthEnabled;
@@ -61,6 +70,34 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager(AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
+
+    public static boolean wantsJson(HttpServletRequest request) {
+        String accept = request.getHeader("Accept");
+        if (accept != null && accept.contains("application/json")) {
+            return true;
+        }
+        return "XMLHttpRequest".equalsIgnoreCase(request.getHeader("X-Requested-With"));
+    }
+
+    private String frontendTarget(String path) {
+        if (frontendUrl == null || frontendUrl.isBlank()) {
+            return path;
+        }
+        String base = frontendUrl.trim();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        return base + path;
+    }
+
+    private void writeJson(HttpServletResponse response, HttpStatus status, Map<String, Object> body)
+            throws IOException {
+        response.setStatus(status.value());
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        JSON.writeValue(response.getWriter(), body);
+    }
+
     @Bean
     public org.springframework.boot.web.servlet.FilterRegistrationBean<RateLimitFilter> rateLimitFilterRegistration(RateLimitFilter filter) {
         org.springframework.boot.web.servlet.FilterRegistrationBean<RateLimitFilter> registration =
@@ -141,19 +178,33 @@ public class SecurityConfig {
                 .loginProcessingUrl("/login")
                 .successHandler((request, response, authentication) -> {
                     rateLimitFilter.clearUserLoginFailures(authentication.getName());
-                    response.sendRedirect("/home");
+                    if (wantsJson(request)) {
+                        writeJson(response, HttpStatus.OK, Map.of(
+                                "success", true,
+                                "redirect", frontendTarget("/home"),
+                                "username", authentication.getName()));
+                    } else {
+                        response.sendRedirect(frontendTarget("/home"));
+                    }
                 })
                 .failureHandler((request, response, exception) -> {
-                    boolean isDbError = exception instanceof AuthenticationServiceException ||(exception.getCause() != null && exception.getCause() instanceof AuthenticationServiceException);
+                    boolean isDbError = exception instanceof AuthenticationServiceException
+                            || (exception.getCause() != null
+                            && exception.getCause() instanceof AuthenticationServiceException);
                     if (!isDbError) {
                         rateLimitFilter.recordFailedLogin(request);
                     }
-                    String target = isDbError? "/auth?error=dbUnavailable": "/auth?error=Invalid%20credentials";
-                    try {
+                    String message = isDbError
+                            ? "Aiven/MySQL is currently unavailable."
+                            : "Invalid username or password. Please try again.";
+                    if (wantsJson(request)) {
+                        writeJson(response, HttpStatus.UNAUTHORIZED,
+                                Map.of("success", false, "message", message));
+                    } else {
+                        String target = isDbError
+                                ? "/auth?error=dbUnavailable"
+                                : "/auth?error=Invalid%20credentials";
                         response.sendRedirect(target);
-                    } 
-                    catch (IOException ex) {
-                        throw new RuntimeException(ex);
                     }
                 })
                 .usernameParameter("username")
