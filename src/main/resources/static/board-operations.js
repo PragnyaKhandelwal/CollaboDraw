@@ -58,28 +58,16 @@ function useTemplate(templateId) {
  * Share a board with other users
  */
 async function shareBoard(boardId) {
+    const id = String(boardId).replace(/^board-/, '');
+    if (!/^\d+$/.test(id)) return alert('Open a saved board first.');
+    const endpoint = `/api/boards/${id}/public-link`;
     try {
-        const response = await fetch(`/api/boards/share/${boardId}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                // Additional share data can be added here
-            })
-        });
-
-        const data = await response.json();
-        
-        if (data.success) {
-            // Show share dialog with share URL
-            showShareDialog(data.shareUrl);
-        } else {
-            alert('Error sharing board: ' + data.message);
-        }
-    } catch (error) {
-        console.error('Error sharing board:', error);
-        alert('Failed to share board. Please try again.');
+        const response = await fetch(endpoint);
+        if (response.status === 403) return alert('Only the owner can manage public links.');
+        if (!response.ok) throw new Error();
+        showShareDialog(endpoint, await response.json(), id);
+    } catch {
+        alert('Could not load sharing settings.');
     }
 }
 
@@ -201,75 +189,127 @@ async function leaveBoard(boardId) {
     }
 }
 
-/**
- * Show share dialog with share URL
- */
-function showShareDialog(shareUrl) {
-    // Create modal dialog
-    const modal = document.createElement('div');
-    modal.style.cssText = `
-        position: fixed;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        background: rgba(0,0,0,0.5);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        z-index: 10000;
-    `;
-
-    const dialog = document.createElement('div');
-    dialog.style.cssText = `
-        background: var(--white, #fff);
-        color: var(--text-dark, #1f2937);
-        padding: 20px;
-        border-radius: 8px;
-        max-width: 500px;
-        width: 90%;
-        box-shadow: 0 20px 50px rgba(0,0,0,.25);
-    `;
-
+function showShareDialog(endpoint, link, id) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'share-dialog';
+    dialog.setAttribute('aria-labelledby', 'share-title');
     dialog.innerHTML = `
-        <h3>Share Board</h3>
-        <p>Copy this link to share your board:</p>
-        <input type="text" value="${shareUrl}" readonly style="width: 100%; padding: 8px; margin: 10px 0; border: 1px solid var(--border, #ccc); border-radius: 4px; background: var(--light-gray, #f3f4f6); color: inherit;">
-        <div style="text-align: right; margin-top: 15px;">
-            <button onclick="copyToClipboard('${shareUrl}')" style="background: var(--main-green, #20b97c); color: white; border: none; padding: 8px 16px; border-radius: 6px; margin-right: 10px; cursor: pointer; font-weight: 600;">Copy Link</button>
-            <button onclick="this.closest('.modal').remove()" style="background: transparent; color: inherit; border: 1px solid var(--border, #ccc); padding: 8px 16px; border-radius: 6px; cursor: pointer;">Close</button>
+        <h3 id="share-title">Share board</h3>
+        <div class="share-row">
+            <label for="public-access">Public access</label>
+            <input type="checkbox" role="switch" id="public-access">
         </div>
-    `;
+        <p class="access-info"></p>
+        <form>
+            <label for="public-name">Public link</label>
+            <div class="share-row">
+                <span></span>
+                <input id="public-name" required maxlength="80" pattern="[a-zA-Z0-9][a-zA-Z0-9_\\-]*"
+                       title="Start with a letter or number. Use letters, numbers, underscores or hyphens.">
+            </div>
+            <div class="share-row">
+                <button type="button" id="new-link">Generate new link</button>
+                <button type="submit">Save link</button>
+            </div>
+        </form>
+        <p role="status"></p>
+        <div class="share-row">
+            <button id="close-share">Close</button>
+            <button id="copy-share"></button>
+        </div>`;
+    const toggle = dialog.querySelector('#public-access');
+    const form = dialog.querySelector('form');
+    const name = dialog.querySelector('#public-name');
+    const save = form.querySelector('[type=submit]');
+    const copy = dialog.querySelector('#copy-share');
+    const status = dialog.querySelector('[role=status]');
+    const prefix = location.origin + '/view/';
+    form.querySelector('span').textContent = prefix;
 
-    modal.className = 'modal';
-    modal.appendChild(dialog);
-    document.body.appendChild(modal);
+    function message(text, state = '') {
+        status.textContent = text;
+        status.dataset.state = state;
+    }
 
-    // Close modal when clicking outside
-    modal.addEventListener('click', (e) => {
-        if (e.target === modal) {
-            modal.remove();
+    function render() {
+        toggle.checked = link.enabled;
+        dialog.querySelector('.access-info').textContent = link.enabled
+            ? 'Anyone with the link can view without signing in.'
+            : 'Only people who already have access can open this board.';
+        form.hidden = !link.enabled;
+        name.value = link.slug || '';
+        copy.textContent = link.enabled ? 'Copy link' : 'Copy members-only link';
+        save.disabled = true;
+    }
+
+    async function update(change) {
+        const controls = dialog.querySelectorAll('button, input');
+        controls.forEach(control => control.disabled = true);
+        try {
+            const response = await fetch(endpoint, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(change)
+            });
+            if (response.status === 409) {
+                toggle.checked = link.enabled;
+                message('This link is already taken. Choose another name.', 'error');
+                name.setAttribute('aria-invalid', 'true');
+                return;
+            }
+            if (!response.ok) throw new Error();
+            link = await response.json();
+            render();
+            const badge = document.querySelector(`[data-board-id="${id}"] .visibility-badge`);
+            if (badge) badge.textContent = link.enabled ? 'Public' : 'Private';
+            name.removeAttribute('aria-invalid');
+            message(link.enabled ? 'Link saved.' : 'Public access is off.', 'success');
+        } catch {
+            toggle.checked = link.enabled;
+            message('Could not update the link. Please try again.', 'error');
+        } finally {
+            controls.forEach(control => control.disabled = false);
+            save.disabled = name.value === link.slug;
         }
-    });
-}
+    }
 
-/**
- * Copy text to clipboard
- */
-function copyToClipboard(text) {
-    navigator.clipboard.writeText(text).then(() => {
-        alert('Link copied to clipboard!');
-    }).catch(err => {
-        console.error('Failed to copy: ', err);
-        // Fallback for older browsers
-        const textArea = document.createElement('textarea');
-        textArea.value = text;
-        document.body.appendChild(textArea);
-        textArea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textArea);
-        alert('Link copied to clipboard!');
-    });
+    toggle.onchange = () => update({ enabled: toggle.checked });
+    name.oninput = () => {
+        name.removeAttribute('aria-invalid');
+        save.disabled = name.value === link.slug;
+        copy.textContent = save.disabled ? 'Copy link' : 'Copy current link';
+        message(save.disabled ? '' : 'Saving a new link stops access through the old one.');
+    };
+    form.onsubmit = event => {
+        event.preventDefault();
+        update({ enabled: true, slug: name.value });
+    };
+    dialog.querySelector('#new-link').onclick = () => {
+        if (confirm('Replace the current link? Anyone using it will lose access.')) {
+            update({ enabled: true, generate: true });
+        }
+    };
+    copy.onclick = async () => {
+        const url = link.enabled ? prefix + link.slug : location.origin + '/boards/shared/open/board-' + id;
+        try {
+            await navigator.clipboard.writeText(url);
+        } catch {
+            const field = document.createElement('textarea');
+            field.value = url;
+            dialog.appendChild(field);
+            field.select();
+            const copied = document.execCommand('copy');
+            field.remove();
+            if (!copied) return message('Could not copy the link.', 'error');
+        }
+        message('Link copied.', 'success');
+    };
+    dialog.querySelector('#close-share').onclick = () => dialog.close();
+    dialog.onclose = () => dialog.remove();
+    dialog.onkeydown = event => event.stopPropagation();
+    document.body.appendChild(dialog);
+    render();
+    dialog.showModal();
 }
 
 /**

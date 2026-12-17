@@ -26,6 +26,7 @@ CREATE TABLE boards (
     owner_id INT NOT NULL,
     board_name VARCHAR(100) NOT NULL,
     is_public BOOLEAN DEFAULT FALSE,
+    public_slug VARCHAR(80) UNIQUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     last_modified DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE
@@ -49,7 +50,7 @@ CREATE TABLE elements (
     creator_id INT NOT NULL,
     type VARCHAR(30) NOT NULL,
     z_order INT DEFAULT 0,
-    data VARCHAR(65535),
+    data CLOB,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (board_id) REFERENCES boards(board_id) ON DELETE CASCADE,

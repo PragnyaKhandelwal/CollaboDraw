@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Shared board · CollaboDraw</title>
+  <link rel="stylesheet" href="/css/theme.css">
+  <link rel="stylesheet" href="/css/theme-dark.css">
+  <style>
+    body { margin: 0; font: 14px system-ui, sans-serif; color: var(--text-dark); background: var(--white); }
+    header { display: flex; align-items: center; gap: 12px; padding: 16px; background: var(--sidebar-bg); color: white; }
+    strong { font-size: 18px; }
+    main { position: relative; overflow: auto; height: calc(100dvh - 56px); background: white; color: #1f2937; }
+    main > div { position: absolute; white-space: pre-wrap; }
+    .sticky-note { width: 180px; box-sizing: border-box; background: #fef9c3; border: 1px solid #eab308;
+      border-radius: 8px; color: #422006; padding: 10px; overflow-wrap: anywhere; min-height: 100px; }
+    .sticky-note b { display: block; margin-bottom: 6px; }
+    .image-element img { max-width: 400px; max-height: 300px; }
+    p { text-align: center; margin-top: 18vh; }
+  </style>
+  <script defer src="/js/public-board.js"></script>
+</head>
+<body>
+  <header><strong>CollaboDraw</strong> View only</header>
+  <p role="status">Connecting to the board…</p>
+  <main hidden aria-label="Shared whiteboard"></main>
+</body>
+</html>

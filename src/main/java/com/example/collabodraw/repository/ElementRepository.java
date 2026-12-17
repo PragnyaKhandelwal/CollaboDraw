@@ -34,7 +34,7 @@ public class ElementRepository {
         KeyHolder keyHolder = new GeneratedKeyHolder();
         
         jdbcTemplate.update(connection -> {
-            PreparedStatement ps = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+            PreparedStatement ps = connection.prepareStatement(sql, new String[]{"element_id"});
             ps.setLong(1, element.getBoardId());
             ps.setLong(2, element.getCreatorId());
             ps.setString(3, element.getType());

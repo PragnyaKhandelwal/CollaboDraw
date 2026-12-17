@@ -14,6 +14,7 @@ Multiple users can draw on the same board, see presence and cursor updates, and 
 
 - Real-time board events via STOMP channels (presence, cursor, element, version).
 - Board collaboration flows (join/leave/heartbeat) with shared updates.
+- Owners can enable a read-only public link from **Share**. Guests see each saved update without signing in. Renaming or disabling the link disconnects open viewers.
 - Form login plus Google OAuth2 login.
 - Clean MVC + service + repository backend structure.
 - H2 dev profile for fast local testing without external DB.
@@ -100,6 +101,8 @@ SPRING_PROFILES_ACTIVE=dev ./mvnw spring-boot:run
 ## Local Run Modes
 
 ### Mode A: Production-like (MySQL / Aiven)
+
+For an existing database without `boards.public_slug`, run [add-public-links.sql](scripts/add-public-links.sql) once against the application database before starting the app. Existing boards have no public link until the owner enables one. The [full MySQL schema](src/main/resources/collaborative_workspace_mysql.sql) includes this column for new installations and drops existing tables.
 
 Use the helper script:
 

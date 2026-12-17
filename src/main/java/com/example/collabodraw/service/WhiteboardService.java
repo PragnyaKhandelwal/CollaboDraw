@@ -8,6 +8,7 @@ import com.example.collabodraw.repository.BoardRepository;
 import com.example.collabodraw.repository.SessionRoomRepository;
 import com.example.collabodraw.repository.BoardMembershipRepository;
 import com.example.collabodraw.repository.ElementRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +24,7 @@ public class WhiteboardService {
 
     public static final int MAX_BOARD_NAME_LENGTH = 100;
 
+    private final ApplicationEventPublisher events;
     private final BoardRepository boardRepository;
     private final BoardMembershipRepository boardMembershipRepository;
     private final ElementRepository elementRepository;
@@ -31,7 +33,9 @@ public class WhiteboardService {
     public WhiteboardService(BoardRepository boardRepository, 
                            BoardMembershipRepository boardMembershipRepository,
                            ElementRepository elementRepository,
-                           SessionRoomRepository sessionRoomRepository) {
+                           SessionRoomRepository sessionRoomRepository,
+                           ApplicationEventPublisher events) {
+        this.events = events;
         this.boardRepository = boardRepository;
         this.boardMembershipRepository = boardMembershipRepository;
         this.elementRepository = elementRepository;
@@ -151,6 +155,7 @@ public class WhiteboardService {
             return false;
         }
         elementRepository.replaceSnapshot(boardId, userId, dataJson);
+        events.publishEvent(new BoardChange(boardId, false));
         return true;
     }
 
@@ -219,7 +224,7 @@ public class WhiteboardService {
             throw new AccessDeniedException("Only the board owner can duplicate this board");
         }
 
-        return duplicateBoardForUser(originalBoard, userId, " (Copy)", true);
+        return duplicateBoardForUser(originalBoard, userId, " (Copy)");
     }
 
     @Transactional
@@ -234,6 +239,7 @@ public class WhiteboardService {
         elementRepository.deleteByBoardId(boardId);
         boardMembershipRepository.deleteByBoardId(boardId);
         boardRepository.delete(boardId);
+        events.publishEvent(new BoardChange(boardId, true));
     }
 
     @Transactional
@@ -249,7 +255,7 @@ public class WhiteboardService {
         }
 
         // Shared board copies are always private to the new owner
-        return duplicateBoardForUser(sourceBoard, userId, " (My Copy)", false);
+        return duplicateBoardForUser(sourceBoard, userId, " (My Copy)");
     }
 
     @Transactional
@@ -268,11 +274,10 @@ public class WhiteboardService {
         boardMembershipRepository.delete(boardId, userId);
     }
 
-    private Board duplicateBoardForUser(Board sourceBoard, Long newOwnerId, String nameSuffix, boolean keepPublicFlag) {
+    private Board duplicateBoardForUser(Board sourceBoard, Long newOwnerId, String nameSuffix) {
         String copyName = buildCopyName(sourceBoard.getBoardName(), nameSuffix);
-        Boolean copyPublic = keepPublicFlag ? sourceBoard.getIsPublic() : Boolean.FALSE;
 
-        Board copy = new Board(newOwnerId, copyName, copyPublic);
+        Board copy = new Board(newOwnerId, copyName, false);
         Long newId = boardRepository.save(copy);
         if (newId == null || newId <= 0) {
             throw new RuntimeException("Failed to create board copy");

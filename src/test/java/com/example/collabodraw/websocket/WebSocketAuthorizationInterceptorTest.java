@@ -100,6 +100,15 @@ class WebSocketAuthorizationInterceptorTest {
     }
 
     @Test
+    void clientsCannotBypassWriteChecksBySendingToTheBroadcastTopic() {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+        accessor.setDestination("/topic/board." + BOARD_ID + ".elements");
+        Message<?> input = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+
+        assertThat(interceptor.preSend(input, mockChannel)).isNull();
+    }
+
+    @Test
     void nonSubscribeCommand_isUnaffected() {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
         accessor.setDestination("/app/board/" + BOARD_ID + "/cursor");

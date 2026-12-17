@@ -57,3 +57,76 @@ button {
 .icon.icon-fill-on-active.active {
   fill: currentColor;
 }
+
+.share-dialog {
+  margin: auto;
+  width: min(440px, 92vw);
+  box-sizing: border-box;
+  padding: 24px;
+  color: var(--text-dark);
+  background: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 12px 36px #0002;
+  font-size: 14px;
+}
+.share-dialog::backdrop { background: #0006; }
+.share-dialog h3 { font-size: 20px; margin-bottom: 20px; }
+.share-dialog p { margin: 6px 0 16px; font-size: 13px; }
+.share-dialog label { font-weight: 600; }
+.share-dialog [role=status] { min-height: 18px; }
+.share-dialog [data-state=success] { color: color-mix(in srgb, var(--main-green) 58%, var(--text-dark)); }
+.share-dialog [data-state=error] { color: color-mix(in srgb, var(--red, #dc2626) 75%, var(--text-dark)); }
+.share-dialog .share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.share-dialog [role=switch] {
+  appearance: none;
+  background: #77818b;
+  padding: 3px;
+  width: 44px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.share-dialog [role=switch]::before {
+  display: block;
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+}
+.share-dialog [role=switch]:checked { background: var(--main-green); }
+.share-dialog [role=switch]:checked::before { margin-left: auto; }
+.share-dialog form .share-row:first-of-type {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  flex-wrap: wrap;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+.share-dialog #public-name {
+  font: inherit;
+  font-weight: 600;
+  flex: 1 1 140px;
+  min-width: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+.share-dialog button {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.share-dialog button:disabled { opacity: .55; cursor: default; }
+.share-dialog #copy-share { background: var(--sidebar-bg); color: white; }
