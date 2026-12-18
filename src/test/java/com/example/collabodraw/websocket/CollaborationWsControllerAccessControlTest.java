@@ -121,6 +121,16 @@ class CollaborationWsControllerAccessControlTest {
     }
 
     @Test
+    void publicLinkDoesNotAllowElementOrVersionWrites() {
+        when(whiteboardService.getWhiteboardById(BOARD_ID)).thenReturn(new Board(1L, "Shared", true));
+        for (Principal user : new Principal[]{null, stranger, viewer}) {
+            controller.version(BOARD_ID, null, user);
+            controller.element(BOARD_ID, elementMessage(), user);
+        }
+        verify(messagingTemplate, never()).convertAndSend(anyString(), any(Object.class));
+    }
+
+    @Test
     void element_unauthenticatedCaller_isDropped() {
         controller.element(BOARD_ID, elementMessage(), null);
 

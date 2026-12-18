@@ -89,13 +89,14 @@ const Storage = {
     return true;
   },
 
-  /**
-   * Save board state to localStorage and server
-   */
-  saveBoardState() {
-    const container = document.getElementById('canvasElements');
-    if (!container) return;
-    
+  // keep typed values in the markup used for saves and change detection
+  syncText(container) {
+    container.querySelectorAll('input').forEach(input => input.defaultValue = input.value);
+    container.querySelectorAll('textarea').forEach(area => area.defaultValue = area.value);
+  },
+
+  serializeElements(container) {
+    this.syncText(container);
     // Embed canvas snapshot
     try {
       const drawingCanvas = document.getElementById('drawingCanvas');
@@ -111,8 +112,17 @@ const Storage = {
         snap.src = drawingCanvas.toDataURL('image/png');
       }
     } catch(_){ }
+    return container.innerHTML;
+  },
+
+  /**
+   * Save board state to localStorage and server
+   */
+  saveBoardState() {
+    const container = document.getElementById('canvasElements');
+    if (!container) return;
     
-    AppState.boardData.elements = container.innerHTML;
+    AppState.boardData.elements = this.serializeElements(container);
     AppState.boardData.name = document.getElementById('boardName')?.value || AppState.boardData.name;
     AppState.boardData.settings = {
       zoom: AppState.zoomLevel,
@@ -383,7 +393,7 @@ const Storage = {
     }
     
     const saveData = {
-      elements: container.innerHTML,
+      elements: this.serializeElements(container),
       settings: {
         zoom: AppState.zoomLevel,
         pan: { x: AppState.panX, y: AppState.panY },
@@ -413,6 +423,7 @@ const Storage = {
     .then(data => {
       if (!data) return; // conflict already handled above
       if (data.lastModified) AppState.lastModified = data.lastModified;
+      History.lastSaveState = { checksum: History.generateChecksum(saveData.elements) };
       UIControls.showNotification('Saved successfully');
       History.isSaving = false;
     })
@@ -433,9 +444,10 @@ const Storage = {
       
       if (!container || !boardId) return;
       
-      const currentState = History.createStateSnapshot();
+      this.syncText(container);
+      const checksum = History.generateChecksum(container.innerHTML);
       
-      if (!History.lastSaveState || History.lastSaveState.checksum !== currentState.checksum) {
+      if (History.lastSaveState?.checksum !== checksum) {
         this.manualSave();
       }
     }, AppState.CONFIG.AUTO_SAVE_INTERVAL);

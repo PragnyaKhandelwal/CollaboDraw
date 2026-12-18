@@ -5,6 +5,8 @@ import com.example.collabodraw.model.entity.Element;
 import com.example.collabodraw.model.entity.User;
 import com.example.collabodraw.repository.ElementRepository;
 import com.example.collabodraw.service.UserService;
+import com.example.collabodraw.service.BoardChange;
+import org.springframework.context.ApplicationEventPublisher;
 import com.example.collabodraw.service.WhiteboardService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,10 +32,12 @@ public class DrawingController {
     private final ElementRepository elementRepository;
     private final WhiteboardService whiteboardService;
     private final UserService userService;
+    private final ApplicationEventPublisher events;
 
     public DrawingController(ElementRepository elementRepository,
                               WhiteboardService whiteboardService,
-                              UserService userService) {
+                              UserService userService, ApplicationEventPublisher events) {
+        this.events = events;
         this.elementRepository = elementRepository;
         this.whiteboardService = whiteboardService;
         this.userService = userService;
@@ -69,6 +73,7 @@ public class DrawingController {
                 elementRepository.save(canvasElement);
             }
 
+            events.publishEvent(new BoardChange(boardId, false));
             log.debug("Canvas saved for board {}", boardId);
             return ResponseEntity.ok(Map.of("success", true, "message", "Canvas saved", "boardId", boardId));
         } catch (AccessDeniedException ex) {

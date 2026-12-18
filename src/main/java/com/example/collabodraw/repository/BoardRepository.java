@@ -12,7 +12,6 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -73,8 +72,28 @@ public class BoardRepository {
         return jdbcTemplate.query(sql, boardRowMapper);
     }
 
+    public record PublicLink(boolean enabled, String slug) {}
+
+    public PublicLink findLink(Long boardId, Long ownerId) {
+        String sql = "SELECT is_public AND public_slug IS NOT NULL AS enabled, public_slug " +
+                "FROM boards WHERE board_id = ? AND owner_id = ? FOR UPDATE";
+        return jdbcTemplate.query(sql, rs -> rs.next()
+                ? new PublicLink(rs.getBoolean("enabled"), rs.getString("public_slug")) : null, boardId, ownerId);
+    }
+
+    public void updateLink(Long boardId, PublicLink link) {
+        // sharing changes must not invalidate an editor's pending save
+        jdbcTemplate.update("UPDATE boards SET is_public = ?, public_slug = ?, last_modified = last_modified WHERE board_id = ?",
+                link.enabled(), link.slug(), boardId);
+    }
+
+    public Board findByPublicLink(String slug) {
+        String sql = "SELECT * FROM boards WHERE is_public = true AND public_slug = ? FOR UPDATE";
+        return jdbcTemplate.query(sql, boardRowMapper, slug).stream().findFirst().orElse(null);
+    }
+
     public List<Board> findPublicBoards() {
-        String sql = "SELECT * FROM boards WHERE is_public = true ORDER BY last_modified DESC";
+        String sql = "SELECT * FROM boards WHERE is_public = true AND public_slug IS NULL ORDER BY last_modified DESC";
         return jdbcTemplate.query(sql, boardRowMapper);
     }
 

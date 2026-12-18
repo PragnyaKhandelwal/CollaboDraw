@@ -55,7 +55,7 @@ class BoardNameValidationTest {
         DashboardRealtimeService realtimeService = mock(DashboardRealtimeService.class);
 
         whiteboardService = new WhiteboardService(
-                boardRepository, membershipRepository, elementRepository, sessionRoomRepository);
+                boardRepository, membershipRepository, elementRepository, sessionRoomRepository, event -> {});
 
         User owner = new User();
         owner.setUserId(USER_ID);

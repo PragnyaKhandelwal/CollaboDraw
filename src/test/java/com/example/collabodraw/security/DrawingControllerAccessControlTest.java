@@ -45,7 +45,7 @@ class DrawingControllerAccessControlTest {
         elementRepository = mock(ElementRepository.class);
         whiteboardService = mock(WhiteboardService.class);
         userService = mock(UserService.class);
-        controller = new DrawingController(elementRepository, whiteboardService, userService);
+        controller = new DrawingController(elementRepository, whiteboardService, userService, event -> {});
 
         Board board = new Board();
         board.setBoardId(BOARD_ID);

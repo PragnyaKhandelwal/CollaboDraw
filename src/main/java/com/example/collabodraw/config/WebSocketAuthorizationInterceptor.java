@@ -46,6 +46,11 @@ public class WebSocketAuthorizationInterceptor implements ChannelInterceptor {
     @Nullable
     public Message<?> preSend(@NonNull Message<?> message, @NonNull MessageChannel channel) {
         StompHeaderAccessor accessor = StompHeaderAccessor.wrap(message);
+        // only the server may broadcast to board topics
+        if (accessor.getCommand() == StompCommand.SEND && accessor.getDestination() != null
+                && accessor.getDestination().startsWith("/topic/board.")) {
+            return null;
+        }
         if (accessor.getCommand() != StompCommand.SUBSCRIBE) {
             return message;
         }

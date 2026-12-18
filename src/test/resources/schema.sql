@@ -54,6 +54,7 @@ CREATE TABLE boards (
     owner_id INT NOT NULL,
     board_name VARCHAR(100) NOT NULL,
     is_public BOOLEAN DEFAULT FALSE,
+    public_slug VARCHAR(80) UNIQUE,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     last_modified DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (owner_id) REFERENCES users(user_id) ON DELETE CASCADE

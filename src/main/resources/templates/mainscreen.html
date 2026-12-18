@@ -1890,6 +1890,7 @@
             const n = parseInt(text, 10);
             return Number.isFinite(n) && n > 0 ? n : null;
           };
+          id = normalize(id || sharedBoardId);
           if (!id && qp.has('board')) id = normalize(qp.get('board'));
           if (!id && qp.has('shared')) id = normalize(qp.get('shared'));
           // Do NOT treat 'session' as a numeric board id; it is a human code and
