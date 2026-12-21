@@ -273,12 +273,93 @@ function handleContextAction(action) {
   }
 }
 
+const SHORTCUTS = {
+  Tools: [
+    { keys: 'V', description: 'Select tool' },
+    { keys: 'P', description: 'Pen tool' },
+    { keys: 'H', description: 'Highlighter tool' },
+    { keys: 'T', description: 'Text tool' },
+    { keys: 'S', description: 'Sticky note tool' },
+    { keys: 'R', description: 'Rectangle tool' },
+    { keys: 'O', description: 'Circle tool' },
+    { keys: 'L', description: 'Line tool' },
+    { keys: 'A', description: 'Arrow tool' },
+    { keys: 'E', description: 'Eraser tool' },
+    { keys: 'Space', description: 'Hand tool' },
+  ],
+  Actions: [
+    { keys: 'Ctrl + Z', description: 'Undo' },
+    { keys: 'Ctrl + Y', description: 'Redo' },
+    { keys: 'Ctrl + C', description: 'Copy selected' },
+    { keys: 'Ctrl + V', description: 'Paste from clipboard' },
+    { keys: 'Ctrl + S', description: 'Save board' },
+    { keys: 'Delete', description: 'Delete selected' },
+    { keys: 'Esc', description: 'Clear selection / close dialog' },
+    { keys: '+ / =', description: 'Zoom in' },
+    { keys: '-', description: 'Zoom out' },
+    { keys: '0', description: 'Fit to screen' },
+    { keys: 'F1', description: 'Show help' },
+    { keys: '?', description: 'Show keyboard shortcuts' },
+  ],
+};
+
+let lastFocusedBeforeShortcuts = null;
+
+function renderShortcuts() {
+  const container = document.getElementById('shortcutsContent');
+  if (!container) return;
+
+  container.innerHTML = Object.entries(SHORTCUTS)
+    .map(([group, items]) => `
+      <section class="shortcuts-group">
+        <h3>${group}</h3>
+        <ul>
+          ${items.map(item => `
+            <li>
+              <kbd>${item.keys}</kbd>
+              <span>${item.description}</span>
+            </li>
+          `).join('')}
+        </ul>
+      </section>
+    `)
+    .join('');
+}
+
+function openShortcutsDialog() {
+  const dialog = document.getElementById('shortcutsDialog');
+  if (!dialog || dialog.open) return;
+  lastFocusedBeforeShortcuts = document.activeElement;
+  dialog.showModal();
+}
+
+function initShortcutsDialog() {
+  const dialog = document.getElementById('shortcutsDialog');
+  const openBtn = document.getElementById('shortcutsBtn');
+  const closeBtn = document.getElementById('closeShortcutsBtn');
+  if (!dialog) return;
+
+  renderShortcuts();
+
+  openBtn?.addEventListener('click', openShortcutsDialog);
+  closeBtn?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    lastFocusedBeforeShortcuts?.focus();
+    lastFocusedBeforeShortcuts = null;
+  });
+}
 /**
  * Handle keyboard shortcuts
  */
 function handleKeyboard(e) {
-  if (e.target.matches('input, textarea')) return;
-  
+  if (e.target.matches('input, textarea') || e.target.isContentEditable) return;
+
+  const shortcutsDialog = document.getElementById('shortcutsDialog');
+  if (shortcutsDialog?.open) return;
+
   if (e.ctrlKey || e.metaKey) {
     switch(e.key.toLowerCase()) {
       case 'z':
@@ -359,6 +440,10 @@ function handleKeyboard(e) {
       break;
     case '0':
       Canvas.fitToScreen();
+      break;
+    case '?':
+      e.preventDefault();
+      openShortcutsDialog();
       break;
   }
 }
@@ -1036,4 +1121,5 @@ document.addEventListener('DOMContentLoaded', async function() {
   await initializeApp();
   initializeTooltips();
   attachTraybarListeners();
+  initShortcutsDialog();
 });
