@@ -166,6 +166,10 @@ public class TemplateApiController {
     private String buildTemplateElementsHtml(String key) {
         String k = key == null ? "" : key.toLowerCase();
         switch (k) {
+            case "team_brainstorm":
+                return "<div class=\"canvas-element\" style=\"left:80px;top:80px;width:180px;height:140px;background:#fef9c3;padding:10px;\">Idea 1</div>"
+                     + "<div class=\"canvas-element\" style=\"left:290px;top:80px;width:180px;height:140px;background:#dcfce7;padding:10px;\">Idea 2</div>"
+                     + "<div class=\"canvas-element\" style=\"left:500px;top:80px;width:180px;height:140px;background:#dbeafe;padding:10px;\">Idea 3</div>";
             case "kanban":
                 return "" +
                         "<div class=\"canvas-element\" style=\"left:40px;top:40px;width:280px;height:380px;background:#f3f4f6;border-radius:8px;padding:10px;\">" +
