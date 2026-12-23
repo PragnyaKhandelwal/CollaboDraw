@@ -41,7 +41,7 @@ class PublicLinkTest {
     @BeforeEach
     void setup() throws Exception {
         db.update("DELETE FROM boards WHERE board_id IN (41, 42)");
-        db.update("DELETE FROM users WHERE user_id IN (41, 42)");
+        db.update("DELETE FROM users WHERE user_id IN (41, 42) OR username IN ('alice', 'bob')");
         db.update("INSERT INTO users(user_id, username, email, password_hash) VALUES " +
                 "(41,'alice','a@example.test','x'),(42,'bob','b@example.test','x')");
         db.update("INSERT INTO boards(board_id, owner_id, board_name) VALUES (41,41,'A'),(42,42,'B')");
