@@ -80,9 +80,20 @@ const Storage = {
           try {
             AppState.ctx.clearRect(0, 0, AppState.canvas.width, AppState.canvas.height);
             AppState.ctx.drawImage(img, 0, 0);
-          } catch (_) {}
-        };
+
+    // Preserve the loaded canvas as the baseline for operation-based redraw.
+            window._drawingBaseImage = AppState.ctx.getImageData(
+              0, 0, AppState.canvas.width, AppState.canvas.height
+    );
+  } catch (error) {
+    console.warn('Could not capture drawing baseline:', error);
+  }
+};
         img.src = snap.src;
+      } else if (AppState.ctx && AppState.canvas) {
+        window._drawingBaseImage = AppState.ctx.getImageData(
+          0, 0, AppState.canvas.width, AppState.canvas.height
+        );
       }
     } catch (_) {}
 

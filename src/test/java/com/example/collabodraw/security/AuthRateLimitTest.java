@@ -1,6 +1,7 @@
 package com.example.collabodraw.security;
 
 import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,6 +62,14 @@ class AuthRateLimitTest {
                 "INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)",
                 "alice", "alice@example.com", passwordEncoder.encode("secret123")
         );
+    }
+
+    @AfterEach
+    void tearDown() {
+        jdbcTemplate.update(
+            "DELETE FROM users WHERE username IN ('alice', 'bob')"
+        );
+        rateLimiter.clearAll();
     }
 
     private MockHttpServletRequestBuilder postWithCsrf(String url, String remoteAddr) {

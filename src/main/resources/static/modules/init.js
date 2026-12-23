@@ -652,11 +652,11 @@ async function ensureStartupBoard() {
 
     if (!boardId && !previewId && wantsNewBoard) {
       const boardName = requestedName || (document.getElementById('boardName')?.value || AppState.boardData?.name || 'Untitled Board').trim() || 'Untitled Board';
-      const response = await fetch('/api/boards/create', {
+      const response = await fetch('/api/boards/new', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: `name=${encodeURIComponent(boardName)}`
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: boardName })
       });
       if (response.ok) {
         const data = await response.json();
