@@ -91,13 +91,14 @@ public class TemplateService {
 
     private List<Template> defaultTemplates() {
         List<Template> items = new ArrayList<>();
+        items.add(template("team_brainstorm", "Team Brainstorm", "Collaborate in real-time with sticky notes and ideas.", "popular", "lightbulb", "FREE", false, true, 140));
+        items.add(template("roadmap", "Product Roadmap", "Track your features and milestones.", "planning", "bar-chart", "PRO", false, true, 135));
         items.add(template("mindmap", "Mind Map", "Organize ideas and branches quickly", "popular", "zap", "FREE", false, true, 128));
         items.add(template("kanban", "Kanban Board", "Track backlog, in-progress, and done", "popular", "grid", "FREE", false, true, 114));
         items.add(template("flowchart", "Flowchart", "Visualize processes and decisions", "business", "shuffle", "FREE", false, true, 96));
         items.add(template("wireframe", "Wireframe", "Design web and app layouts", "design", "edit", "FREE", false, true, 88));
         items.add(template("swot", "SWOT Analysis", "Map strengths, weaknesses, opportunities, threats", "business", "target", "FREE", false, false, 77));
         items.add(template("retrospective", "Sprint Retrospective", "Capture what went well and action items", "planning", "lightbulb", "FREE", true, false, 68));
-        items.add(template("roadmap", "Product Roadmap", "Plan timeline and milestones", "planning", "bar-chart", "PRO", false, true, 63));
         items.add(template("customer-journey", "Customer Journey", "Map user touchpoints and pain points", "design", "users", "PRO", false, false, 55));
         items.add(template("lecture-notes", "Lecture Notes", "Collaborative lecture and class notes", "education", "file-text", "FREE", false, false, 49));
         items.add(template("research-board", "Research Board", "Collect findings and references", "education", "search", "FREE", true, false, 42));
