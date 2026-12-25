@@ -46,6 +46,64 @@ const DrawingTools = {
     ctx.closePath();
     ctx.restore();
   },
+    redrawCanvasFromHistory() {
+    if (!AppState.ctx || !AppState.canvas) return false;
+
+    const ctx = AppState.ctx;
+
+    ctx.clearRect(0, 0, AppState.canvas.width, AppState.canvas.height);
+
+    if (window._drawingBaseImage) {
+      ctx.putImageData(window._drawingBaseImage, 0, 0);
+    }
+
+    const strokes = window._drawingStrokes || [];
+
+    strokes
+      .filter(stroke => stroke.active)
+      .forEach(stroke => {
+        if (stroke.tool === 'eraser') {
+          stroke.points.forEach(([x, y]) => {
+            ctx.clearRect(x - 20, y - 20, 40, 40);
+          });
+          return;
+        }
+        if (stroke.tool === 'shape') {
+          this.drawShape(
+            ctx,
+            stroke.shapeTool,
+            stroke.start,
+            stroke.end,
+            stroke.color,
+            stroke.width
+          );
+          return;
+        }
+
+        if (!Array.isArray(stroke.points) || stroke.points.length < 2) {
+          return;
+        }
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.strokeStyle = stroke.color || '#000';
+        ctx.lineWidth = stroke.width || 2;
+        ctx.globalAlpha = stroke.alpha ?? 1;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        ctx.moveTo(stroke.points[0][0], stroke.points[0][1]);
+
+        for (let i = 1; i < stroke.points.length; i++) {
+          ctx.lineTo(stroke.points[i][0], stroke.points[i][1]);
+        }
+
+        ctx.stroke();
+        ctx.restore();
+      });
+
+    return true;
+  },
 
   /**
    * Start drawing on canvas
@@ -54,10 +112,19 @@ const DrawingTools = {
     const tool = AppState.currentTool;
     if (tool === 'eraser') {
       AppState.isDrawing = true;
-      const rect = AppState.canvas.getBoundingClientRect();
-      this.eraseAt(e.clientX - rect.left, e.clientY - rect.top);
-      return;
-    }
+      window._currentErase = {
+      id: AppState.generateId(),
+      points: []
+    };
+
+  const rect = AppState.canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  window._currentErase.points.push([x, y]);
+  this.eraseAt(x, y);
+  return;
+}
     if (!['pen', 'highlighter', ...SHAPE_TOOLS].includes(tool)) return;
 
     AppState.isDrawing = true;
@@ -78,14 +145,14 @@ const DrawingTools = {
       };
       return;
     }
-
-    window._currentStroke = {
-      points: [],
-      color: AppState.currentColor,
-      tool: AppState.currentTool,
-      width: (AppState.currentTool === 'highlighter' ? 8 : 2),
-      alpha: (AppState.currentTool === 'highlighter' ? 0.5 : 1)
-    };
+      window._currentStroke = {
+        id: AppState.generateId(),
+        points: [],
+        color: AppState.currentColor,
+        tool: AppState.currentTool,
+        width: AppState.currentTool === 'highlighter' ? 8 : 2,
+        alpha: AppState.currentTool === 'highlighter' ? 0.5 : 1
+      };
 
     if (window._currentStroke) window._currentStroke.points.push([x, y]);
 
@@ -148,9 +215,13 @@ const DrawingTools = {
     const y = e.clientY - rect.top;
 
     if (AppState.currentTool === 'eraser') {
-      this.eraseAt(x, y);
-      return;
-    }
+      if (window._currentErase) {
+        window._currentErase.points.push([x, y]);
+      }
+
+    this.eraseAt(x, y);
+    return;
+}
 
     if (window._currentShape) {
       // Rubber-band preview: restore the pre-drag snapshot, then draw the shape fresh from
@@ -192,7 +263,8 @@ const DrawingTools = {
               alpha: window._currentStroke.alpha,
               tool: window._currentStroke.tool,
               partial: true,
-              strokeId: window._currentStroke.id || (window._currentStroke.id = AppState.generateId())
+              strokeId: window._currentStroke.id,
+              userId: History.getCurrentHistoryContext()?.userId ?? null,
             }
           });
           this.lastBroadcastPointCount = points.length;
@@ -209,16 +281,56 @@ const DrawingTools = {
 
     AppState.isDrawing = false;
 
-    if (AppState.currentTool === 'eraser') {
-      // Erasing itself already happened continuously in eraseAt() as the mouse moved;
-      // only the history/persistence needs to happen once, at the end of the drag.
-      History.saveState();
-      try { Storage.saveBoardState(); } catch(_){ }
-      return;
-    }
+if (AppState.currentTool === 'eraser') {
+  const erasedStroke = window._currentErase;
+
+  if (erasedStroke && erasedStroke.points.length > 0) {
+    window._drawingStrokes = window._drawingStrokes || [];
+
+    const stroke = {
+      strokeId: erasedStroke.id,
+      points: [...erasedStroke.points],
+      tool: 'eraser',
+      width: 40,
+      active: true,
+      userId: History.getCurrentHistoryContext()?.userId ?? null
+    };
+
+    window._drawingStrokes.push(stroke);
+
+    History.recordOperation({
+      type: 'stroke',
+      targetId: erasedStroke.id,
+      data: { tool: 'eraser' }
+    });
+
+    CollaboSocket.publishElement(String(window.CD.boardId).replace(/^board-/, ''), {
+      kind: 'stroke',
+      payload: stroke
+    });
+  }
+
+  window._currentErase = null;
+  try { Storage.saveBoardState(); } catch (_) {}
+  return;
+}
 
     if (window._currentShape) {
       const shape = window._currentShape;
+      shape.id = AppState.generateId();
+      window._drawingStrokes = window._drawingStrokes || [];
+
+      window._drawingStrokes.push({
+        strokeId: shape.id,
+        shapeTool: shape.tool,
+        start: [...shape.start],
+        end: shape.end ? [...shape.end] : [...shape.start],
+        color: shape.color,
+        width: shape.width,
+        tool: 'shape',
+        userId: History.getCurrentHistoryContext()?.userId ?? null,
+        active: true
+      });
       window._currentShape = null;
       // The final preview frame (drawn in draw()) is already the finished shape - just
       // broadcast it, record history, and persist, mirroring the freehand stroke path below.
@@ -228,6 +340,8 @@ const DrawingTools = {
           CollaboSocket.publishElement(boardNumeric, {
             kind: 'shape',
             payload: {
+              id: shape.id,
+              userId: History.getCurrentHistoryContext()?.userId ?? null,
               shapeTool: shape.tool,
               start: shape.start,
               end: shape.end,
@@ -238,9 +352,20 @@ const DrawingTools = {
         }
       } catch (e) { console.warn('Shape broadcast failed', e); }
 
-      History.saveState();
-      try { Storage.saveBoardState(); } catch (_) { }
-      return;
+      History.recordOperation({
+  type: 'stroke',
+  targetId: shape.id,
+  data: {
+    shapeTool: shape.tool,
+    start: [...shape.start],
+    end: [...shape.end],
+    color: shape.color,
+    width: shape.width
+  }
+});
+
+try { Storage.saveBoardState(); } catch (_) { }
+return;
     }
 
     this.rendering = false; // ensure rAF loop exits cleanly
@@ -276,17 +401,49 @@ const DrawingTools = {
             alpha: window._currentStroke.alpha,
             tool: window._currentStroke.tool,
             partial: false,
-            strokeId: window._currentStroke.id || (window._currentStroke.id = AppState.generateId())
+            strokeId: window._currentStroke.id,
+            userId: History.getCurrentHistoryContext()?.userId ?? null,
           }
         });
       }
     } catch(e){ console.warn('Stroke broadcast failed', e); }
     
-    window._currentStroke = null;
+    const completedStroke = window._currentStroke;
+
+    if (completedStroke && completedStroke.points.length > 1) {
+      window._drawingStrokes = window._drawingStrokes || [];
+
+      window._drawingStrokes.push({
+        strokeId: completedStroke.id,
+        points: [...completedStroke.points],
+        color: completedStroke.color,
+        width: completedStroke.width,
+        alpha: completedStroke.alpha,
+        tool: completedStroke.tool,
+        userId: History.getCurrentHistoryContext()?.userId ?? null,
+        active: true
+      });
+    }
+
+window._currentStroke = null;
+
+    if (completedStroke && completedStroke.points.length > 1) {
+      History.recordOperation({
+        type: 'stroke',
+        targetId: completedStroke.id || AppState.generateId(),
+        data: {
+          points: completedStroke.points,
+          color: completedStroke.color,
+          width: completedStroke.width,
+          alpha: completedStroke.alpha,
+          tool: completedStroke.tool
+        }
+      });
+    }
     
     // Save state
     History.saveState();
-    try { Storage.saveBoardState(); } catch(_){ }
+    try { Storage.saveBoardState(); } catch (_) { }
   },
 
   /**
@@ -341,7 +498,24 @@ const DrawingTools = {
     const sid = payload.strokeId || 'unknown';
     window._remoteStrokePaths = window._remoteStrokePaths || {};
     const pts = payload.points;
-    const isPartial = !!payload.partial;
+
+if (payload.tool === 'eraser') {
+  window._drawingStrokes = window._drawingStrokes || [];
+
+  if (!window._drawingStrokes.some(s => s.strokeId === payload.strokeId)) {
+    window._drawingStrokes.push({
+      strokeId: payload.strokeId,
+      points: [...pts],
+      tool: 'eraser',
+      width: payload.width || 40,
+      userId: payload.userId ?? null,
+      active: true
+    });
+  }
+  return;
+}
+
+const isPartial = !!payload.partial;
 
     const drawPath = (pathPoints, fromIndex) => {
       if (!Array.isArray(pathPoints) || pathPoints.length < 2 || fromIndex >= pathPoints.length) return;
@@ -390,16 +564,65 @@ const DrawingTools = {
     existing.partial = false;
     existing.finalized = true;
     window._remoteStrokePaths[sid] = existing;
+    window._drawingStrokes = window._drawingStrokes || [];
+
+    const alreadyStored = window._drawingStrokes.some(
+      stroke => stroke.strokeId === sid
+    );
+
+    if (!alreadyStored) {
+      window._drawingStrokes.push({
+        strokeId: sid,
+        points: [...pts],
+        color: payload.color || '#000',
+        width: payload.width || 2,
+        alpha: payload.alpha ?? 1,
+        tool: payload.tool || 'pen',
+        userId: payload.userId ?? null,
+        active: true
+      });
+    }
   },
 
   /**
    * Render a shape (line/rectangle/circle/arrow) broadcast by another collaborator.
    */
   renderRemoteShape(payload) {
-    if (!payload || !Array.isArray(payload.start) || !Array.isArray(payload.end)) return;
-    this.drawShape(AppState.ctx, payload.shapeTool, payload.start, payload.end,
-      payload.color || '#000', payload.width || 2);
+  if (!payload || !Array.isArray(payload.start) || !Array.isArray(payload.end)) return;
+
+  window._drawingStrokes = window._drawingStrokes || [];
+
+  const alreadyStored = window._drawingStrokes.some(
+    shape => shape.strokeId === payload.id
+  );
+
+  if (alreadyStored) return;
+
+  this.drawShape(
+    AppState.ctx,
+    payload.shapeTool,
+    payload.start,
+    payload.end,
+    payload.color || '#000',
+    payload.width || 2
+  );
+
+  if (!payload.id) return;
+
+  if (!alreadyStored) {
+    window._drawingStrokes.push({
+      strokeId: payload.id,
+      shapeTool: payload.shapeTool,
+      start: [...payload.start],
+      end: [...payload.end],
+      color: payload.color || '#000',
+      width: payload.width || 2,
+      tool: 'shape',
+      userId: payload.userId ?? null,
+      active: true
+    });
   }
+}
 };
 
 if (typeof module !== 'undefined' && module.exports) {

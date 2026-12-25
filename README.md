@@ -179,6 +179,11 @@ $env:SPRING_PROFILES_ACTIVE = "dev"
 
 App URL: https://collabodraw-bdd2.onrender.com
 
+The `dev` profile seeds two accounts (password `demo1234` for both) and a shared board named **Demo Board**:
+
+- `alice` / `alice@example.com` — owner
+- `bob` / `bob@example.com` — editor
+
 ## Build and Test
 
 ```powershell

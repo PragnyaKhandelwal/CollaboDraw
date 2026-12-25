@@ -220,11 +220,39 @@ const RealTime = {
       
       if (kind === 'stroke' && payload && Array.isArray(payload.points)) {
         DrawingTools.renderRemoteStroke(payload);
-      } else if (kind === 'shape' && payload) {
+      } else if (kind === 'stroke-visibility' && payload?.strokeId) {
+        const stroke = (window._drawingStrokes || []).find(
+            item => item.strokeId === payload.strokeId
+        );
+
+        if (stroke) {
+          stroke.active = payload.active;
+          DrawingTools.redrawCanvasFromHistory();
+        }
+    } else if (kind === 'shape' && payload) {
         DrawingTools.renderRemoteShape(payload);
+      } else if (kind === 'element-remove' && payload?.id) {
+        ElementManager.removeElementById(payload.id, {
+          remote: true,
+          recordHistory: false
+        });
+              } else if (kind === 'element-restore' && payload?.html) {
+        const temp = document.createElement('div');
+        temp.innerHTML = payload.html;
+
+        const element = temp.firstElementChild;
+
+        if (element && element.dataset.id &&
+            !document.querySelector(`[data-id="${element.dataset.id}"]`)) {
+          document.getElementById('canvasElements').appendChild(element);
+          ElementManager.setupElementInteraction(element);
+        }
       } else if (kind === 'sticky' && payload) {
         if (!document.querySelector(`[data-id="${payload.id}"]`)) {
-          const el = ElementManager.createStickyNote(payload.x, payload.y);
+          const el = ElementManager.createStickyNote(payload.x, payload.y, {
+            id: payload.id,
+            remote: true
+          });
           if (el) el.dataset.id = payload.id;
           if (el && payload.zIndex) {
             el.style.zIndex = payload.zIndex;
@@ -249,22 +277,51 @@ const RealTime = {
           }
         }
       } else if (kind === 'text-update' && payload) {
+  const el = document.querySelector(`[data-id="${payload.id}"]`);
+
+  if (el) {
+    const input = el.querySelector(
+      payload.selector || '.canvas-text-input'
+    );
+
+    if (input && typeof payload.value === 'string') {
+      input.value = payload.value;
+    }
+  }
+  } else if (kind === 'move' && payload) {
         const el = document.querySelector(`[data-id="${payload.id}"]`);
         if (el) {
-          const input = el.querySelector('input');
-          if (input && typeof payload.value === 'string') input.value = payload.value;
-        }
-      } else if (kind === 'move' && payload) {
-        const el = document.querySelector(`[data-id="${payload.id}"]`);
-        if (el) {
-          el.style.left = (parseInt(payload.x, 10) || 0) + 'px';
-          el.style.top = (parseInt(payload.y, 10) || 0) + 'px';
-          if (payload.zIndex) {
-             el.style.zIndex = payload.zIndex;
-             if (parseInt(payload.zIndex, 10) > ElementManager.lastZIndex) ElementManager.lastZIndex = parseInt(payload.zIndex, 10);
-          }
-        }
-      } else if (kind === 'erase' && payload) {
+           el.style.left = (parseInt(payload.x, 10) || 0) + 'px';
+           el.style.top = (parseInt(payload.y, 10) || 0) + 'px';
+
+           if (payload.zIndex) {
+            el.style.zIndex = payload.zIndex;
+            if (parseInt(payload.zIndex, 10) > ElementManager.lastZIndex) {
+              ElementManager.lastZIndex = parseInt(payload.zIndex, 10);
+      }
+    }
+  }
+} else if (kind === 'element-resize' && payload) {
+  const el = document.querySelector(`[data-id="${payload.id}"]`);
+
+  if (el) {
+    if (Number.isFinite(Number(payload.width))) {
+      el.style.width = `${Number(payload.width)}px`;
+    }
+
+    if (Number.isFinite(Number(payload.height))) {
+      el.style.height = `${Number(payload.height)}px`;
+    }
+
+    if (Number.isFinite(Number(payload.x))) {
+      el.style.left = `${Number(payload.x)}px`;
+    }
+
+    if (Number.isFinite(Number(payload.y))) {
+      el.style.top = `${Number(payload.y)}px`;
+    }
+  }
+} else if (kind === 'erase' && payload) {
         const r = payload.radius || 20;
         AppState.ctx.clearRect((payload.x||0) - r, (payload.y||0) - r, r*2, r*2);
       } else if (kind === 'timer' && payload) {
