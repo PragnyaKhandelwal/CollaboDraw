@@ -1175,7 +1175,84 @@
           width: 180px;
         }
       }
-    </style>
+      /* Keyboard Shortcuts Dialog */
+    .shortcuts-dialog {
+      width: min(560px, 92vw);
+      max-height: 85vh;
+      padding: 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--white);
+      color: inherit;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+    }
+
+    .shortcuts-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.45);
+    }
+
+    .shortcuts-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+
+    .shortcuts-header h2 {
+      margin: 0;
+      font-size: 1.15rem;
+    }
+    #closeShortcutsBtn {
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-size: 1.5rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+    }
+
+    #closeShortcutsBtn:hover {
+      background: rgba(128, 128, 128, 0.15);
+    }
+
+    .shortcuts-content {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1.25rem;
+    }
+
+    .shortcuts-group h3 {
+     margin: 0 0 0.5rem;
+     font-size: 0.9rem;
+     text-transform: uppercase;
+     letter-spacing: 0.04em;
+     opacity: 0.75;
+    }
+
+    .shortcuts-group ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .shortcuts-group li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.35rem 0;
+    }
+
+    .shortcuts-group kbd {
+      padding: 0.15rem 0.45rem;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 0.85em;
+      white-space: nowrap;
+      }
+</style>
   </head>
   <body>
     <div th:replace="~{fragments/icons :: sprite}"></div>
@@ -1479,6 +1556,12 @@
           aria-label="Move and pan canvas"
         >
           <img th:src="@{/images/move.png}" alt="Move and pan canvas" />
+        </button>
+        <button id="shortcutsBtn" class="toolbar-btn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+            <path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"></path>
+          </svg>
         </button>
         <button
           class="toolbar-btn"
@@ -1949,5 +2032,12 @@
         }
       })();
     </script>
+    <dialog id="shortcutsDialog" class="shortcuts-dialog" aria-labelledby="shortcutsTitle">
+  <div class="shortcuts-header">
+    <h2 id="shortcutsTitle">Keyboard shortcuts</h2>
+    <button id="closeShortcutsBtn" type="button" aria-label="Close">&times;</button>
+  </div>
+  <div id="shortcutsContent" class="shortcuts-content"></div>
+</dialog>
   </body>
 </html>
