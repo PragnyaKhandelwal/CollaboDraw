@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,6 +33,18 @@ public class TemplateService {
             return defaultTemplates();
         }
         fromDb.forEach(this::applyIconFallback);
+        // The two seeded templates are the entire catalog on a fresh database.
+        // Keep the existing fallback gallery available in that case.
+        if (fromDb.stream().allMatch(t -> isStarterTemplate(t.getTemplateKey()))) {
+            List<Template> available = new ArrayList<>(fromDb);
+            for (Template fallback : defaultTemplates()) {
+                if (available.stream().noneMatch(t -> canonicalKey(t.getTemplateKey())
+                        .equals(canonicalKey(fallback.getTemplateKey())))) {
+                    available.add(fallback);
+                }
+            }
+            return available;
+        }
         return fromDb;
     }
 
@@ -46,19 +59,22 @@ public class TemplateService {
 
     public Template getTemplateByKey(String key) {
         if (key == null || key.isBlank()) return null;
-        Template dbTemplate = templateRepository.findByKey(key);
-        if (dbTemplate != null) {
-            applyIconFallback(dbTemplate);
-            return dbTemplate;
+        String canonical = canonicalKey(key);
+        for (String candidate : lookupKeys(canonical)) {
+            Template dbTemplate = templateRepository.findByKey(candidate);
+            if (dbTemplate != null) {
+                applyIconFallback(dbTemplate);
+                return dbTemplate;
+            }
         }
         return defaultTemplates().stream()
-                .filter(t -> key.equalsIgnoreCase(t.getTemplateKey()))
+                .filter(t -> canonical.equals(canonicalKey(t.getTemplateKey())))
                 .findFirst()
                 .orElse(null);
     }
 
     public int getTotalTemplateCount() {
-        return templateRepository.countAll();
+        return getAllTemplates().size();
     }
 
     // The category filter pills used to be a hardcoded list (Business/Design/Education/
@@ -80,19 +96,46 @@ public class TemplateService {
         if (templateKey == null || templateKey.isBlank()) return;
         boolean incrementedDb = false;
         try {
-            incrementedDb = templateRepository.incrementUsage(templateKey) > 0;
+            for (String candidate : lookupKeys(canonicalKey(templateKey))) {
+                if (templateRepository.incrementUsage(candidate) > 0) {
+                    incrementedDb = true;
+                    break;
+                }
+            }
         } catch (Exception ignored) {
             incrementedDb = false;
         }
         if (!incrementedDb) {
-            incrementFallbackUsage(templateKey);
+            incrementFallbackUsage(canonicalKey(templateKey));
         }
+    }
+
+    public static String canonicalKey(String key) {
+        if (key == null) return "";
+        return switch (key.toLowerCase(Locale.ROOT)) {
+            case "team_brainstorm" -> "team-brainstorm";
+            case "roadmap", "product_roadmap" -> "product-roadmap";
+            default -> key.toLowerCase(Locale.ROOT);
+        };
+    }
+
+    public static boolean isStarterTemplate(String key) {
+        String canonical = canonicalKey(key);
+        return "team-brainstorm".equals(canonical) || "product-roadmap".equals(canonical);
+    }
+
+    private static List<String> lookupKeys(String canonical) {
+        return switch (canonical) {
+            case "team-brainstorm" -> List.of(canonical, "team_brainstorm");
+            case "product-roadmap" -> List.of(canonical, "product_roadmap", "roadmap");
+            default -> List.of(canonical);
+        };
     }
 
     private List<Template> defaultTemplates() {
         List<Template> items = new ArrayList<>();
-        items.add(template("team_brainstorm", "Team Brainstorm", "Collaborate in real-time with sticky notes and ideas.", "popular", "lightbulb", "FREE", false, true, 140));
-        items.add(template("roadmap", "Product Roadmap", "Track your features and milestones.", "planning", "bar-chart", "PRO", false, true, 135));
+        items.add(template("team-brainstorm", "Team Brainstorm", "Collaborate in real-time with sticky notes and ideas.", "popular", "lightbulb", "FREE", false, true, 140));
+        items.add(template("product-roadmap", "Product Roadmap", "Track your features and milestones.", "planning", "bar-chart", "PRO", false, true, 135));
         items.add(template("mindmap", "Mind Map", "Organize ideas and branches quickly", "popular", "zap", "FREE", false, true, 128));
         items.add(template("kanban", "Kanban Board", "Track backlog, in-progress, and done", "popular", "grid", "FREE", false, true, 114));
         items.add(template("flowchart", "Flowchart", "Visualize processes and decisions", "business", "shuffle", "FREE", false, true, 96));
@@ -121,8 +164,8 @@ public class TemplateService {
     // symbol names (see fragments/icons.html), not emoji - callers render
     // <use th:attr="href='#icon-' + ${t.icon}">, not text.
     private static final Map<String, String> ICON_BY_TEMPLATE_KEY = Map.of(
-            "team_brainstorm", "zap",
-            "product_roadmap", "bar-chart",
+            "team-brainstorm", "zap",
+            "product-roadmap", "bar-chart",
             "kanban_board", "grid"
     );
     private static final Map<String, String> ICON_BY_CATEGORY = Map.ofEntries(
@@ -140,7 +183,7 @@ public class TemplateService {
 
     private void applyIconFallback(Template t) {
         if (t == null || (t.getIcon() != null && !t.getIcon().isBlank())) return;
-        String byKey = t.getTemplateKey() != null ? ICON_BY_TEMPLATE_KEY.get(t.getTemplateKey().toLowerCase()) : null;
+        String byKey = t.getTemplateKey() != null ? ICON_BY_TEMPLATE_KEY.get(canonicalKey(t.getTemplateKey())) : null;
         if (byKey != null) {
             t.setIcon(byKey);
             return;
