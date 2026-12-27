@@ -53,7 +53,7 @@ class TemplateBoardServiceTest {
         String raw = whiteboardService.getBoardSnapshot(board.getBoardId());
         assertThat(raw).isNotBlank();
         JsonNode snapshot = new ObjectMapper().readTree(raw);
-        assertThat(snapshot.get("elements").asText()).contains("sticky-note", "data-id=", expected);
+        assertThat(snapshot.get("elements").asText()).contains("sticky-note", "data-id=", "z-index:11;", expected);
         assertThat(snapshot.get("settings").get("zoom").asInt()).isEqualTo(1);
         assertThat(templateService.getTemplateByKey(canonical).getUsageCount()).isEqualTo(before + 1);
     }

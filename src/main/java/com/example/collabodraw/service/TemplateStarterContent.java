@@ -35,10 +35,11 @@ public final class TemplateStarterContent {
                 "tool", "select", "color", "#000000");
     }
 
+    // The opaque drawing canvas is at z-index 10; notes must be above it.
     private static String note(String title, String content, int x, int y, String color) {
         return """
                 <div class="canvas-element sticky-note" data-id="%s"
-                     style="left:%dpx;top:%dpx;width:200px;height:160px;background:%s;z-index:1;">
+                     style="left:%dpx;top:%dpx;width:200px;height:160px;background:%s;z-index:11;">
                   <div class="sticky-header">
                     <input type="text" class="sticky-title" value="%s" readonly>
                   </div>
