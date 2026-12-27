@@ -53,7 +53,11 @@ class TemplateBoardServiceTest {
         String raw = whiteboardService.getBoardSnapshot(board.getBoardId());
         assertThat(raw).isNotBlank();
         JsonNode snapshot = new ObjectMapper().readTree(raw);
-        assertThat(snapshot.get("elements").asText()).contains("sticky-note", "data-id=", "z-index:11;", expected);
+        String elements = snapshot.get("elements").asText();
+        assertThat(elements).contains("sticky-note", "z-index:11;", expected,
+                "left:128px;", "left:368px;", "left:608px;");
+        assertThat(java.util.regex.Pattern.compile("data-id=\"([^\"]+)\"").matcher(elements)
+                .results().map(match -> match.group(1)).toList()).hasSize(6).doesNotHaveDuplicates();
         assertThat(snapshot.get("settings").get("zoom").asInt()).isEqualTo(1);
         assertThat(templateService.getTemplateByKey(canonical).getUsageCount()).isEqualTo(before + 1);
     }

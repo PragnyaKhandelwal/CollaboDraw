@@ -8,6 +8,9 @@ import java.util.UUID;
  * Each note has its own ID so the whiteboard can edit and sync it independently.
  */
 public final class TemplateStarterContent {
+    // Leave space for the default collapsed tool tray (20px left + 72px wide).
+    private static final int TOOLBAR_CLEARANCE = 48;
+
     private TemplateStarterContent() {}
 
     public static String elements(String key) {
@@ -48,6 +51,6 @@ public final class TemplateStarterContent {
                   <div class="resize-handle nw"></div><div class="resize-handle ne"></div>
                   <div class="resize-handle sw"></div><div class="resize-handle se"></div>
                 </div>
-                """.formatted(UUID.randomUUID(), x, y, color, title, content);
+                """.formatted(UUID.randomUUID(), x + TOOLBAR_CLEARANCE, y, color, title, content);
     }
 }
