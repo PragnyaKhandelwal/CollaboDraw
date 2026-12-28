@@ -1019,17 +1019,6 @@
       });
     }
 
-    function duplicateBoard(boardId) {
-      if (confirm('Create a copy of this board?')) {
-        window.location.href = `/boards/duplicate/${boardId}`;
-      }
-    }
-
-    function deleteBoard(boardId) {
-      if (confirm('Are you sure you want to delete this board? This action cannot be undone.')) {
-        window.location.href = `/boards/delete/${boardId}`;
-      }
-    }
   </script>
   <script th:src="@{/board-operations.js}"></script>
 </body>

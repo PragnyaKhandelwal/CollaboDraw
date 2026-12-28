@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.LinkedHashMap;
 
 @RestController
 @RequestMapping("/api/templates")
@@ -25,15 +27,18 @@ public class TemplateApiController {
     private final UserService userService;
     private final WhiteboardService whiteboardService;
     private final DashboardRealtimeService dashboardRealtimeService;
+    private final ObjectMapper objectMapper;
 
     public TemplateApiController(TemplateService templateService,
                                  UserService userService,
                                  WhiteboardService whiteboardService,
-                                 DashboardRealtimeService dashboardRealtimeService) {
+                                 DashboardRealtimeService dashboardRealtimeService,
+                                 ObjectMapper objectMapper) {
         this.templateService = templateService;
         this.userService = userService;
         this.whiteboardService = whiteboardService;
         this.dashboardRealtimeService = dashboardRealtimeService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -67,19 +72,37 @@ public class TemplateApiController {
                     .body(Map.of("success", false, "message", "User not found"));
         }
         try {
-            try { templateService.incrementUsage(templateId); } catch (Exception ignored) {}
-
-            String templateName = "Template";
-            Template template = templateService.getTemplateByKey(templateId);
-            if (template != null && template.getName() != null && !template.getName().isBlank()) {
-                templateName = template.getName();
+            Map<String, Object> templatePayload = generateTemplatePayload(templateId, false);
+            if (!Boolean.TRUE.equals(templatePayload.get("success"))) {
+               return ResponseEntity.status(HttpStatus.NOT_FOUND).body(templatePayload);
             }
+
+String templateName = (String) templatePayload.get("title");
             WhiteboardDto dto = new WhiteboardDto();
             dto.setOwnerId(user.getUserId());
             dto.setName(whiteboardService.normalizeBoardName(templateName + " Board"));
             dto.setIsPublic(false);
             Board board = whiteboardService.createWhiteboard(dto);
             whiteboardService.addUserToWhiteboard(board.getBoardId(), user.getUserId(), "owner");
+            Map<String, Object> snapshot = new LinkedHashMap<>();
+            snapshot.put("elements", templatePayload.get("elements"));
+            snapshot.put("settings", templatePayload.get("settings"));
+
+            String snapshotJson = objectMapper.writeValueAsString(snapshot);
+
+            boolean saved = whiteboardService.saveBoardSnapshot(
+                board.getBoardId(),
+                user.getUserId(),
+                snapshotJson,
+                null
+            );
+
+if (!saved) {
+    throw new IllegalStateException("Failed to save template content");
+}
+try {
+    templateService.incrementUsage(templateId);
+} catch (Exception ignored) {}
             dashboardRealtimeService.publishBoardEvent(board.getBoardId(), "BOARD_CREATED");
             dashboardRealtimeService.publishUserEvent(user.getUserId(), "BOARD_CREATED", "Board created");
 
