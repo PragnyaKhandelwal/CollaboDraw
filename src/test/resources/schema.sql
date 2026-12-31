@@ -189,6 +189,12 @@ CREATE TABLE templates (
     usage_count INT DEFAULT 0
 );
 
+INSERT INTO templates (template_key, name, description, category, icon, plan, is_new, is_featured, usage_count)
+VALUES
+    ('team-brainstorm', 'Team Brainstorm', 'Collaborate with sticky notes and ideas.', 'Collaboration', 'zap', 'FREE', FALSE, TRUE, 0),
+    ('product-roadmap', 'Product Roadmap', 'Track features and milestones.', 'Project Management', 'bar-chart', 'PRO', FALSE, TRUE, 0);
+
+
 CREATE TABLE notifications (
     notification_id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,

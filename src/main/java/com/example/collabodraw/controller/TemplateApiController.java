@@ -6,6 +6,8 @@ import com.example.collabodraw.model.entity.Template;
 import com.example.collabodraw.model.entity.User;
 import com.example.collabodraw.service.DashboardRealtimeService;
 import com.example.collabodraw.service.TemplateService;
+import com.example.collabodraw.service.TemplateBoardService;
+import com.example.collabodraw.service.TemplateStarterContent;
 import com.example.collabodraw.service.UserService;
 import com.example.collabodraw.service.WhiteboardService;
 import org.springframework.http.HttpStatus;
@@ -26,17 +28,20 @@ public class TemplateApiController {
     private final TemplateService templateService;
     private final UserService userService;
     private final WhiteboardService whiteboardService;
+    private final TemplateBoardService templateBoardService;
     private final DashboardRealtimeService dashboardRealtimeService;
     private final ObjectMapper objectMapper;
 
     public TemplateApiController(TemplateService templateService,
                                  UserService userService,
                                  WhiteboardService whiteboardService,
+                                 TemplateBoardService templateBoardService,
                                  DashboardRealtimeService dashboardRealtimeService,
                                  ObjectMapper objectMapper) {
         this.templateService = templateService;
         this.userService = userService;
         this.whiteboardService = whiteboardService;
+        this.templateBoardService = templateBoardService;
         this.dashboardRealtimeService = dashboardRealtimeService;
         this.objectMapper = objectMapper;
     }
@@ -56,7 +61,7 @@ public class TemplateApiController {
 
     /**
      * Create a new board from a template for the authenticated user (SPA flow).
-     * Mirrors the legacy TemplateController GET /templates/use/{templateKey} redirect flow.
+     * Board creation and usage updates are only performed by this POST endpoint.
      */
     @PostMapping("/{templateId}/use")
     public ResponseEntity<Map<String, Object>> createBoardFromTemplate(@PathVariable String templateId,
@@ -74,35 +79,37 @@ public class TemplateApiController {
         try {
             Map<String, Object> templatePayload = generateTemplatePayload(templateId, false);
             if (!Boolean.TRUE.equals(templatePayload.get("success"))) {
-               return ResponseEntity.status(HttpStatus.NOT_FOUND).body(templatePayload);
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(templatePayload);
             }
 
-String templateName = (String) templatePayload.get("title");
-            WhiteboardDto dto = new WhiteboardDto();
-            dto.setOwnerId(user.getUserId());
-            dto.setName(whiteboardService.normalizeBoardName(templateName + " Board"));
-            dto.setIsPublic(false);
-            Board board = whiteboardService.createWhiteboard(dto);
-            whiteboardService.addUserToWhiteboard(board.getBoardId(), user.getUserId(), "owner");
-            Map<String, Object> snapshot = new LinkedHashMap<>();
-            snapshot.put("elements", templatePayload.get("elements"));
-            snapshot.put("settings", templatePayload.get("settings"));
+            Board board;
+            if (TemplateService.isStarterTemplate(templateId)) {
+                // Persist the two starter templates and count usage atomically.
+                board = templateBoardService.createBoard(templateId, user.getUserId());
+            } else {
+                // Keep the existing POST creation flow for all other templates.
+                String templateName = (String) templatePayload.get("title");
+                WhiteboardDto dto = new WhiteboardDto();
+                dto.setOwnerId(user.getUserId());
+                dto.setName(whiteboardService.normalizeBoardName(templateName + " Board"));
+                dto.setIsPublic(false);
+                board = whiteboardService.createWhiteboard(dto);
+                whiteboardService.addUserToWhiteboard(board.getBoardId(), user.getUserId(), "owner");
+                Map<String, Object> snapshot = new LinkedHashMap<>();
+                snapshot.put("elements", templatePayload.get("elements"));
+                snapshot.put("settings", templatePayload.get("settings"));
 
-            String snapshotJson = objectMapper.writeValueAsString(snapshot);
+                String snapshotJson = objectMapper.writeValueAsString(snapshot);
+                boolean saved = whiteboardService.saveBoardSnapshot(
+                        board.getBoardId(), user.getUserId(), snapshotJson, null);
+                if (!saved) {
+                    throw new IllegalStateException("Failed to save template content");
+                }
+                try {
+                    templateService.incrementUsage(templateId);
+                } catch (Exception ignored) {}
+            }
 
-            boolean saved = whiteboardService.saveBoardSnapshot(
-                board.getBoardId(),
-                user.getUserId(),
-                snapshotJson,
-                null
-            );
-
-if (!saved) {
-    throw new IllegalStateException("Failed to save template content");
-}
-try {
-    templateService.incrementUsage(templateId);
-} catch (Exception ignored) {}
             dashboardRealtimeService.publishBoardEvent(board.getBoardId(), "BOARD_CREATED");
             dashboardRealtimeService.publishUserEvent(user.getUserId(), "BOARD_CREATED", "Board created");
 
@@ -187,12 +194,11 @@ try {
     }
 
     private String buildTemplateElementsHtml(String key) {
-        String k = key == null ? "" : key.toLowerCase();
+        String k = TemplateService.canonicalKey(key);
         switch (k) {
-            case "team_brainstorm":
-                return "<div class=\"canvas-element\" style=\"left:80px;top:80px;width:180px;height:140px;background:#fef9c3;padding:10px;\">Idea 1</div>"
-                     + "<div class=\"canvas-element\" style=\"left:290px;top:80px;width:180px;height:140px;background:#dcfce7;padding:10px;\">Idea 2</div>"
-                     + "<div class=\"canvas-element\" style=\"left:500px;top:80px;width:180px;height:140px;background:#dbeafe;padding:10px;\">Idea 3</div>";
+            case "team-brainstorm":
+            case "product-roadmap":
+                return TemplateStarterContent.elements(k);
             case "kanban":
                 return "" +
                         "<div class=\"canvas-element\" style=\"left:40px;top:40px;width:280px;height:380px;background:#f3f4f6;border-radius:8px;padding:10px;\">" +
@@ -228,13 +234,6 @@ try {
                         "<div style=\"height:36px;background:#f3f4f6;border-radius:8px;margin-bottom:10px;\"></div>" +
                         "<div style=\"display:flex;gap:10px;\"><div style=\"width:70%;height:220px;background:#f9fafb;border:1px dashed #d1d5db;\"></div><div style=\"width:30%;height:220px;background:#f9fafb;border:1px dashed #d1d5db;\"></div></div>" +
                         "</div>";
-            case "roadmap":
-                return "" +
-                        "<div class=\"canvas-element\" style=\"left:90px;top:150px;width:560px;height:6px;background:#94a3b8;border-radius:4px;\"></div>" +
-                        "<div class=\"canvas-element\" style=\"left:120px;top:120px;padding:6px 10px;background:#ecfeff;border:1px solid #06b6d4;border-radius:8px;\">Q1</div>" +
-                        "<div class=\"canvas-element\" style=\"left:280px;top:120px;padding:6px 10px;background:#f0fdf4;border:1px solid #16a34a;border-radius:8px;\">Q2</div>" +
-                        "<div class=\"canvas-element\" style=\"left:440px;top:120px;padding:6px 10px;background:#fffbeb;border:1px solid #f59e0b;border-radius:8px;\">Q3</div>" +
-                        "<div class=\"canvas-element\" style=\"left:600px;top:120px;padding:6px 10px;background:#fef2f2;border:1px solid #ef4444;border-radius:8px;\">Q4</div>";
             case "retrospective":
                 return "" +
                         "<div class=\"canvas-element\" style=\"left:80px;top:70px;width:220px;height:280px;background:#ecfdf5;border-radius:10px;padding:10px;\"><strong>Went Well</strong></div>" +

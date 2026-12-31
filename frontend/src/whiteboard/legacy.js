@@ -557,6 +557,7 @@ const DrawingTools = {
 
 const ElementManager = {
   lastZIndex: 10,
+  _wiredElements: new WeakSet(),
 
   // Shared drag state for the single document-level mousemove/mouseup pair below. Previously
   // setupElementInteraction() registered its own mousemove/mouseup listeners on `document` for
@@ -625,9 +626,12 @@ const ElementManager = {
   setupElementInteraction(element) {
     this.initGlobalDragHandlers();
 
-    // BUG FIX: Prevent duplicate event listeners on the same element
-    if (element.dataset.hasListeners === 'true') return;
-    element.dataset.hasListeners = 'true';
+    // Listener state belongs to the live node, not its serialized HTML.
+    // Restored templates and pasted notes are new nodes and need new listeners.
+    if (this._wiredElements.has(element)) return;
+    this._wiredElements.add(element);
+    delete element.dataset.hasListeners;
+    this.lastZIndex = Math.max(this.lastZIndex, Number.parseInt(element.style.zIndex, 10) || 0);
 
     element.addEventListener('pointerdown', (e) => {
       // UI FIX: If clicking an input or textarea, don't trigger a drag
