@@ -1102,11 +1102,6 @@ async function showNewBoardDialog(e) {
       }).join('');
     }
 
-    function useTemplate(templateId) {
-      if (!templateId) return;
-      window.location.href = '/templates/use/' + encodeURIComponent(templateId);
-    }
-
     function formatTimeLabel(raw) {
   if (!raw) return 'Recently created';
 

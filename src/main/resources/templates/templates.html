@@ -817,10 +817,6 @@
       popularSection.style.display = anyVisible ? '' : 'none';
     }
 
-    function useTemplate(templateId) {
-      window.location.href = '/templates/use/' + encodeURIComponent(templateId);
-    }
-
     function escapeHtml(value) {
       return String(value)
         .replace(/&/g, '&amp;')
