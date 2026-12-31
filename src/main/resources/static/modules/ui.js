@@ -189,16 +189,8 @@ const UIControls = {
         }
         break;
       case 'download-image':
-        try {
-          const dataUrl = AppState.canvas.toDataURL('image/png');
-          const a = document.createElement('a');
-          a.href = dataUrl;
-          a.download = (AppState.boardData.name ? AppState.boardData.name.replace(/[^a-z0-9]/gi, '_').toLowerCase() : 'collabodraw') + '.png';
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-        } catch(err) {
-          console.error('Failed to download image', err);
+        if (typeof exportBoard === 'function') {
+          exportBoard();
         }
         break;
     }

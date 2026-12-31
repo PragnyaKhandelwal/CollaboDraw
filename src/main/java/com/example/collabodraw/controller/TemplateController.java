@@ -1,11 +1,8 @@
 package com.example.collabodraw.controller;
 
 import com.example.collabodraw.model.entity.User;
-import com.example.collabodraw.service.DashboardRealtimeService;
 import com.example.collabodraw.service.TemplateService;
 import com.example.collabodraw.service.UserService;
-import com.example.collabodraw.service.TemplateBoardService;
-
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,16 +19,10 @@ public class TemplateController {
 
     private final UserService userService;
     private final TemplateService templateService;
-    private final TemplateBoardService templateBoardService;
-    private final DashboardRealtimeService dashboardRealtimeService;
 
-    public TemplateController(UserService userService, TemplateService templateService,
-                              TemplateBoardService templateBoardService,
-                              DashboardRealtimeService dashboardRealtimeService) {
+    public TemplateController(UserService userService, TemplateService templateService) {
         this.userService = userService;
         this.templateService = templateService;
-        this.templateBoardService = templateBoardService;
-        this.dashboardRealtimeService = dashboardRealtimeService;
     }
 
     /**
@@ -58,26 +49,6 @@ public class TemplateController {
     @GetMapping(".html")
     public String templatesLegacy() {
         return "redirect:/templates";
-    }
-
-    /**
-     * Use a template to create a new board - Redirect to mainscreen with query param
-     */
-    @GetMapping("/use/{templateKey}")
-    public String useTemplate(@PathVariable String templateKey, Authentication authentication) {
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return "redirect:/auth";
-        }
-
-        User user = userService.findByUsername(authentication.getName());
-        if (user == null) {
-            return "redirect:/auth";
-        }
-
-        var board = templateBoardService.createBoard(templateKey, user.getUserId());
-        dashboardRealtimeService.publishBoardEvent(board.getBoardId(), "BOARD_CREATED");
-
-        return "redirect:/mainscreen?board=" + board.getBoardId() + "&template=" + templateKey + "&seedTemplate=1";
     }
 
     /**

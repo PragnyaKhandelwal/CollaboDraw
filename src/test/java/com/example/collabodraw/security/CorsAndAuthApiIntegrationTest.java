@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -185,5 +186,41 @@ class CorsAndAuthApiIntegrationTest {
         mockMvc.perform(get("/api/boards/" + boardId).session(session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
+                // GET requests must never perform board mutations.
+mockMvc.perform(get("/boards/duplicate/" + boardId).session(session))
+        .andExpect(status().is3xxRedirection())
+.andExpect(header().string("Location", "/home"));
+
+mockMvc.perform(get("/boards/delete/" + boardId).session(session))
+        .andExpect(status().is3xxRedirection())
+.andExpect(header().string("Location", "/home"));
+
+mockMvc.perform(get("/boards/copy-shared/" + boardId).session(session))
+        .andExpect(status().is3xxRedirection())
+.andExpect(header().string("Location", "/home"));
+
+mockMvc.perform(get("/boards/leave/" + boardId).session(session))
+         .andExpect(status().is3xxRedirection())
+.andExpect(header().string("Location", "/home"));
+
+// The legacy template-creation GET route must no longer exist.
+mockMvc.perform(get("/templates/use/mindmap").session(session))
+        .andExpect(status().isNotFound());
+
+// State-changing requests without a CSRF token must be rejected.
+mockMvc.perform(post("/boards/duplicate/" + boardId).session(session))
+        .andExpect(status().isForbidden());
+
+mockMvc.perform(delete("/boards/delete/" + boardId).session(session))
+        .andExpect(status().isForbidden());
+
+mockMvc.perform(post("/boards/copy-shared/" + boardId).session(session))
+        .andExpect(status().isForbidden());
+
+mockMvc.perform(post("/boards/leave/" + boardId).session(session))
+        .andExpect(status().isForbidden());
+
+mockMvc.perform(post("/api/templates/mindmap/use").session(session))
+        .andExpect(status().isForbidden());
     }
 }

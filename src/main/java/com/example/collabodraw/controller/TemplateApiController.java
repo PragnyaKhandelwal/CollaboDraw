@@ -1,13 +1,15 @@
 package com.example.collabodraw.controller;
 
+import com.example.collabodraw.model.dto.WhiteboardDto;
 import com.example.collabodraw.model.entity.Board;
 import com.example.collabodraw.model.entity.Template;
 import com.example.collabodraw.model.entity.User;
 import com.example.collabodraw.service.DashboardRealtimeService;
 import com.example.collabodraw.service.TemplateService;
-import com.example.collabodraw.service.UserService;
 import com.example.collabodraw.service.TemplateBoardService;
 import com.example.collabodraw.service.TemplateStarterContent;
+import com.example.collabodraw.service.UserService;
+import com.example.collabodraw.service.WhiteboardService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -16,6 +18,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.LinkedHashMap;
 
 @RestController
 @RequestMapping("/api/templates")
@@ -23,17 +27,23 @@ public class TemplateApiController {
 
     private final TemplateService templateService;
     private final UserService userService;
+    private final WhiteboardService whiteboardService;
     private final TemplateBoardService templateBoardService;
     private final DashboardRealtimeService dashboardRealtimeService;
+    private final ObjectMapper objectMapper;
 
     public TemplateApiController(TemplateService templateService,
                                  UserService userService,
+                                 WhiteboardService whiteboardService,
                                  TemplateBoardService templateBoardService,
-                                 DashboardRealtimeService dashboardRealtimeService) {
+                                 DashboardRealtimeService dashboardRealtimeService,
+                                 ObjectMapper objectMapper) {
         this.templateService = templateService;
         this.userService = userService;
+        this.whiteboardService = whiteboardService;
         this.templateBoardService = templateBoardService;
         this.dashboardRealtimeService = dashboardRealtimeService;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -51,7 +61,7 @@ public class TemplateApiController {
 
     /**
      * Create a new board from a template for the authenticated user (SPA flow).
-     * Mirrors the legacy TemplateController GET /templates/use/{templateKey} redirect flow.
+     * Board creation and usage updates are only performed by this POST endpoint.
      */
     @PostMapping("/{templateId}/use")
     public ResponseEntity<Map<String, Object>> createBoardFromTemplate(@PathVariable String templateId,
@@ -67,7 +77,39 @@ public class TemplateApiController {
                     .body(Map.of("success", false, "message", "User not found"));
         }
         try {
-            Board board = templateBoardService.createBoard(templateId, user.getUserId());
+            Map<String, Object> templatePayload = generateTemplatePayload(templateId, false);
+            if (!Boolean.TRUE.equals(templatePayload.get("success"))) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(templatePayload);
+            }
+
+            Board board;
+            if (TemplateService.isStarterTemplate(templateId)) {
+                // Persist the two starter templates and count usage atomically.
+                board = templateBoardService.createBoard(templateId, user.getUserId());
+            } else {
+                // Keep the existing POST creation flow for all other templates.
+                String templateName = (String) templatePayload.get("title");
+                WhiteboardDto dto = new WhiteboardDto();
+                dto.setOwnerId(user.getUserId());
+                dto.setName(whiteboardService.normalizeBoardName(templateName + " Board"));
+                dto.setIsPublic(false);
+                board = whiteboardService.createWhiteboard(dto);
+                whiteboardService.addUserToWhiteboard(board.getBoardId(), user.getUserId(), "owner");
+                Map<String, Object> snapshot = new LinkedHashMap<>();
+                snapshot.put("elements", templatePayload.get("elements"));
+                snapshot.put("settings", templatePayload.get("settings"));
+
+                String snapshotJson = objectMapper.writeValueAsString(snapshot);
+                boolean saved = whiteboardService.saveBoardSnapshot(
+                        board.getBoardId(), user.getUserId(), snapshotJson, null);
+                if (!saved) {
+                    throw new IllegalStateException("Failed to save template content");
+                }
+                try {
+                    templateService.incrementUsage(templateId);
+                } catch (Exception ignored) {}
+            }
+
             dashboardRealtimeService.publishBoardEvent(board.getBoardId(), "BOARD_CREATED");
             dashboardRealtimeService.publishUserEvent(user.getUserId(), "BOARD_CREATED", "Board created");
 

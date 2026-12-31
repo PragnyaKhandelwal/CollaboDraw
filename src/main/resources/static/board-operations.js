@@ -40,12 +40,31 @@ function openSharedBoard(boardId) {
 /**
  * Use a template to create a new board - Navigate to Java controller
  */
-function useTemplate(templateId) {
+async function useTemplate(templateId) {
     if (!templateId) {
         alert('Template ID is required');
         return;
     }
-    window.location.href = `/templates/use/${templateId}`;
+
+    try {
+        const response = await fetch(`/api/templates/${encodeURIComponent(templateId)}/use`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Failed to create board from template');
+        }
+
+        window.location.href = `/boards/open/${encodeURIComponent(data.id || data.boardId)}`;
+    } catch (error) {
+        console.error('Error creating board from template:', error);
+        alert(error.message || 'Could not create board from template.');
+    }
 }
 
 // previewTemplate() used to be declared here as well, redirecting to a mainscreen preview
@@ -75,6 +94,8 @@ async function shareBoard(boardId) {
  * Duplicate a board
  */
 async function duplicateBoard(boardId) {
+    if (!confirm('Create a copy of this board?')) return;
+
     try {
         // Note: this hits BoardController (mapped at /boards/**), not BoardApiController
         // (mapped at /api/boards/**) - they're two different controllers with similar names.

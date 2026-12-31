@@ -936,23 +936,385 @@ function shareBoard() {
   }
 }
 
+function isVisibleColor(color) {
+  return Boolean(
+    color &&
+    color !== 'transparent' &&
+    color !== 'rgba(0, 0, 0, 0)' &&
+    color !== 'none'
+  );
+}
+
+function getBoardBackgroundColor(drawingCanvas, mainCanvas) {
+  const candidates = [drawingCanvas, mainCanvas, document.body];
+  for (const el of candidates) {
+    if (!el) continue;
+    const bg = window.getComputedStyle(el).backgroundColor;
+    if (isVisibleColor(bg)) return bg;
+  }
+  return '#ffffff';
+}
+
+function buildCanvasFont(style) {
+  const fontStyle = style.fontStyle || 'normal';
+  const fontWeight = style.fontWeight || '400';
+  const fontSize = style.fontSize || '14px';
+  const fontFamily = style.fontFamily || 'sans-serif';
+  return `${fontStyle} ${fontWeight} ${fontSize} ${fontFamily}`;
+}
+
+function getLineHeightPx(style) {
+  const fontSize = parseFloat(style.fontSize) || 14;
+  const parsed = parseFloat(style.lineHeight);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : Math.round(fontSize * 1.35);
+}
+
+function drawRoundedRectPath(ctx, x, y, width, height, radius) {
+  const r = Math.max(0, Math.min(radius || 0, width / 2, height / 2));
+  ctx.beginPath();
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, width, height, r);
+  } else {
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+    ctx.lineTo(x + width, y + height - r);
+    ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+    ctx.lineTo(x + r, y + height);
+    ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+  }
+  ctx.closePath();
+}
+
+function drawElementBox(ctx, x, y, width, height, style) {
+  const radius = parseFloat(style.borderRadius) || 0;
+
+  if (isVisibleColor(style.backgroundColor)) {
+    drawRoundedRectPath(ctx, x, y, width, height, radius);
+    ctx.fillStyle = style.backgroundColor;
+    ctx.fill();
+  }
+
+  const borderWidth = parseFloat(style.borderTopWidth) || 0;
+  const borderStyle = style.borderTopStyle;
+  const borderColor = style.borderTopColor;
+
+  if (borderWidth > 0 && borderStyle !== 'none' && isVisibleColor(borderColor)) {
+    const inset = borderWidth / 2;
+    ctx.save();
+    if (borderStyle === 'dashed' && typeof ctx.setLineDash === 'function') ctx.setLineDash([6, 4]);
+    else if (borderStyle === 'dotted' && typeof ctx.setLineDash === 'function') ctx.setLineDash([2, 2]);
+
+    drawRoundedRectPath(
+      ctx,
+      x + inset,
+      y + inset,
+      Math.max(0, width - borderWidth),
+      Math.max(0, height - borderWidth),
+      Math.max(0, radius - inset)
+    );
+    ctx.strokeStyle = borderColor;
+    ctx.lineWidth = borderWidth;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxHeight) {
+  if (!text || maxWidth <= 0) return;
+
+  const paragraphs = String(text).split(/\r?\n/);
+  let currentY = y;
+  const limitY = Number.isFinite(maxHeight) ? y + maxHeight : Infinity;
+
+  for (const paragraph of paragraphs) {
+    if (currentY >= limitY) break;
+
+    if (!paragraph) {
+      currentY += lineHeight;
+      continue;
+    }
+
+    const words = paragraph.split(/\s+/);
+    let line = '';
+
+    for (const word of words) {
+      const candidate = line ? `${line} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+        continue;
+      }
+
+      if (line) {
+        ctx.fillText(line, x, currentY);
+        currentY += lineHeight;
+        if (currentY >= limitY) return;
+      }
+
+      // Break a single word wider than maxWidth
+      if (ctx.measureText(word).width > maxWidth) {
+        let chunk = '';
+        for (const ch of word) {
+          if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+            ctx.fillText(chunk, x, currentY);
+            currentY += lineHeight;
+            if (currentY >= limitY) return;
+            chunk = ch;
+          } else {
+            chunk += ch;
+          }
+        }
+        line = chunk;
+      } else {
+        line = word;
+      }
+    }
+
+    if (line && currentY < limitY) {
+      ctx.fillText(line, x, currentY);
+      currentY += lineHeight;
+    }
+  }
+}
+
+function renderStickyNote(ctx, el, x, y, width, height, style) {
+  drawElementBox(ctx, x, y, width, height, style);
+
+  const padLeft = parseFloat(style.paddingLeft) || 8;
+  const padRight = parseFloat(style.paddingRight) || 8;
+  const padTop = parseFloat(style.paddingTop) || 8;
+  const padBottom = parseFloat(style.paddingBottom) || 8;
+
+  ctx.save();
+  drawRoundedRectPath(ctx, x, y, width, height, parseFloat(style.borderRadius) || 8);
+  ctx.clip();
+  ctx.textBaseline = 'top';
+
+  const titleEl = el.querySelector('.sticky-title');
+  let nextY = y + padTop;
+
+  if (titleEl && titleEl.value) {
+    const titleStyle = window.getComputedStyle(titleEl);
+    const titlePadL = parseFloat(titleStyle.paddingLeft) || 0;
+    const titlePadT = parseFloat(titleStyle.paddingTop) || 0;
+    const titleX = x + (titleEl.offsetLeft || padLeft) + titlePadL;
+    const titleY = y + (titleEl.offsetTop || padTop) + titlePadT;
+    const titleMaxW = Math.max(10, (titleEl.offsetWidth || (width - padLeft - padRight)) - titlePadL * 2);
+    const titleLH = getLineHeightPx(titleStyle);
+
+    ctx.font = buildCanvasFont(titleStyle);
+    ctx.fillStyle = titleStyle.color || '#713f12';
+    drawWrappedText(ctx, titleEl.value, titleX, titleY, titleMaxW, titleLH, titleLH * 2);
+    nextY = titleY + (titleEl.offsetHeight || titleLH) + 6;
+  }
+
+  const contentEl = el.querySelector('.sticky-content');
+  if (contentEl && contentEl.value) {
+    const contentStyle = window.getComputedStyle(contentEl);
+    const contentPadL = parseFloat(contentStyle.paddingLeft) || 0;
+    const contentPadT = parseFloat(contentStyle.paddingTop) || 0;
+    const contentX = x + (contentEl.offsetLeft || padLeft) + contentPadL;
+    const contentY = y + (contentEl.offsetTop || (nextY - y)) + contentPadT;
+    const contentMaxW = Math.max(10, (contentEl.offsetWidth || (width - padLeft - padRight)) - contentPadL * 2);
+    const contentMaxH = Math.max(10, (contentEl.offsetHeight || (height - (contentY - y) - padBottom)) - contentPadT);
+    const contentLH = getLineHeightPx(contentStyle);
+
+    ctx.font = buildCanvasFont(contentStyle);
+    ctx.fillStyle = contentStyle.color || '#422006';
+    drawWrappedText(ctx, contentEl.value, contentX, contentY, contentMaxW, contentLH, contentMaxH);
+  }
+
+  ctx.restore();
+}
+
+function renderTextElement(ctx, el, x, y, width, height, style) {
+  drawElementBox(ctx, x, y, width, height, style);
+
+  const input = el.querySelector('.canvas-text-input, input, textarea');
+  const text = input ? input.value : (el.innerText || '').trim();
+  if (!text) return;
+
+  const textStyle = window.getComputedStyle(input || el);
+  const offsetX = (parseFloat(textStyle.paddingLeft) || 0) + (parseFloat(textStyle.borderLeftWidth) || 0);
+  const offsetY = (parseFloat(textStyle.paddingTop) || 0) + (parseFloat(textStyle.borderTopWidth) || 0);
+  const textX = x + (input ? input.offsetLeft : 0) + offsetX;
+  const textY = y + (input ? input.offsetTop : 0) + offsetY;
+  const maxWidth = Math.max(10, (input ? input.offsetWidth : width) - offsetX * 2);
+
+  ctx.font = buildCanvasFont(textStyle);
+  ctx.fillStyle = textStyle.color || '#000000';
+  ctx.textBaseline = 'top';
+  drawWrappedText(ctx, text, textX, textY, maxWidth, getLineHeightPx(textStyle), Infinity);
+}
+
+function renderImageElement(ctx, el, x, y, width, height, style) {
+  drawElementBox(ctx, x, y, width, height, style);
+
+  const img = el.querySelector('img');
+  if (!img || !img.complete || img.naturalWidth === 0) return;
+
+  const imgStyle = window.getComputedStyle(img);
+  const imgX = x + (img.offsetLeft || 0);
+  const imgY = y + (img.offsetTop || 0);
+  const imgW = img.offsetWidth || width;
+  const imgH = img.offsetHeight || height;
+  const radius = parseFloat(imgStyle.borderRadius) || 0;
+
+  ctx.save();
+  if (radius > 0) {
+    drawRoundedRectPath(ctx, imgX, imgY, imgW, imgH, radius);
+    ctx.clip();
+  }
+  try {
+    ctx.drawImage(img, imgX, imgY, imgW, imgH);
+  } catch (err) {
+    console.warn('Skipping unrenderable image during export:', err);
+  }
+  ctx.restore();
+}
+
+function renderGenericElement(ctx, el, x, y, width, height, style) {
+  drawElementBox(ctx, x, y, width, height, style);
+
+  // Render any nested sticky notes (e.g. Kanban template columns)
+  const nestedStickies = el.querySelectorAll ? Array.from(el.querySelectorAll('.sticky-note')) : [];
+  if (nestedStickies.length > 0) {
+    const headerNode = Array.from(el.children || []).find(
+      (child) => !child.classList.contains('sticky-note') && !child.classList.contains('resize-handle')
+    );
+    if (headerNode && (headerNode.innerText || '').trim()) {
+      const hs = window.getComputedStyle(headerNode);
+      ctx.font = buildCanvasFont(hs);
+      ctx.fillStyle = hs.color || '#111827';
+      ctx.textBaseline = 'top';
+      ctx.fillText(headerNode.innerText.trim(), x + (headerNode.offsetLeft || 0), y + (headerNode.offsetTop || 0));
+    }
+
+    nestedStickies.forEach((sticky) => {
+      const ss = window.getComputedStyle(sticky);
+      renderStickyNote(
+        ctx,
+        sticky,
+        x + (sticky.offsetLeft || 0),
+        y + (sticky.offsetTop || 0),
+        sticky.offsetWidth || 0,
+        sticky.offsetHeight || 0,
+        ss
+      );
+    });
+    return;
+  }
+
+  const text = (el.innerText || '').trim();
+  if (!text) return;
+
+  const padLeft = parseFloat(style.paddingLeft) || 8;
+  const padRight = parseFloat(style.paddingRight) || 8;
+  const padTop = parseFloat(style.paddingTop) || 8;
+  const padBottom = parseFloat(style.paddingBottom) || 8;
+
+  ctx.save();
+  drawRoundedRectPath(ctx, x, y, width, height, parseFloat(style.borderRadius) || 0);
+  ctx.clip();
+  ctx.font = buildCanvasFont(style);
+  ctx.fillStyle = style.color || '#111827';
+  ctx.textBaseline = 'top';
+  drawWrappedText(
+    ctx,
+    text,
+    x + padLeft,
+    y + padTop,
+    Math.max(10, width - padLeft - padRight),
+    getLineHeightPx(style),
+    Math.max(10, height - padTop - padBottom)
+  );
+  ctx.restore();
+}
+
+function renderElementToCanvas(ctx, el) {
+  if (!el) return;
+
+  const style = window.getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return;
+
+  const opacity = parseFloat(style.opacity);
+  if (Number.isFinite(opacity) && opacity <= 0) return;
+
+  // Unscaled board coordinates so zoom/pan transforms on #mainCanvas don't shift positions
+  const x = el.offsetLeft;
+  const y = el.offsetTop;
+  const width = el.offsetWidth;
+  const height = el.offsetHeight;
+  if (width <= 0 || height <= 0) return;
+
+  ctx.save();
+  ctx.globalAlpha = Number.isFinite(opacity) ? opacity : 1;
+
+  if (el.classList.contains('sticky-note')) {
+    renderStickyNote(ctx, el, x, y, width, height, style);
+  } else if (el.classList.contains('text-element')) {
+    renderTextElement(ctx, el, x, y, width, height, style);
+  } else if (el.classList.contains('image-element')) {
+    renderImageElement(ctx, el, x, y, width, height, style);
+  } else {
+    renderGenericElement(ctx, el, x, y, width, height, style);
+  }
+
+  ctx.restore();
+}
+
+function buildExportCanvas() {
+  const drawingCanvas = document.getElementById('drawingCanvas');
+  const mainCanvas = document.getElementById('mainCanvas');
+  if (!drawingCanvas) return null;
+
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = drawingCanvas.width;
+  exportCanvas.height = drawingCanvas.height;
+  const ctx = exportCanvas.getContext('2d');
+
+  // 1. Opaque board background (matches light and dark mode)
+  ctx.fillStyle = getBoardBackgroundColor(drawingCanvas, mainCanvas);
+  ctx.fillRect(0, 0, exportCanvas.width, exportCanvas.height);
+
+  // 2. Freehand strokes, highlighter, and shapes from #drawingCanvas
+  ctx.drawImage(drawingCanvas, 0, 0);
+
+  // 3. Elements inside #canvasElements sorted stably by z-index
+  const container = document.getElementById('canvasElements');
+  if (container) {
+    Array.from(container.querySelectorAll(':scope > .canvas-element'))
+      .map((el, index) => ({
+        el,
+        index,
+        z: parseInt(window.getComputedStyle(el).zIndex, 10) || 0
+      }))
+      .sort((a, b) => (a.z - b.z) || (a.index - b.index))
+      .forEach(({ el }) => renderElementToCanvas(ctx, el));
+  }
+
+  return exportCanvas;
+}
+
 /**
  * Export board as PNG
  */
 function exportBoard() {
   try {
-    const drawingCanvas = document.getElementById('drawingCanvas');
-    if (!drawingCanvas) {
+    const exportCanvas = buildExportCanvas();
+    if (!exportCanvas) {
       UIControls.showNotification('Canvas not found');
       return;
     }
-    
-    const dataURL = drawingCanvas.toDataURL('image/png');
+
+    const dataURL = exportCanvas.toDataURL('image/png');
     const link = document.createElement('a');
     link.download = `${AppState.boardData.name || 'collabodraw-board'}-${Date.now()}.png`;
     link.href = dataURL;
     link.click();
-    
+
     UIControls.showNotification('Board exported successfully!');
   } catch (error) {
     console.error('❌ Export failed:', error);
@@ -1117,9 +1479,22 @@ function attachTraybarListeners() {
 }
 
 // Initialize on DOM ready
-document.addEventListener('DOMContentLoaded', async function() {
-  await initializeApp();
-  initializeTooltips();
-  attachTraybarListeners();
-  initShortcutsDialog();
-});
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('DOMContentLoaded', async function() {
+    await initializeApp();
+    initializeTooltips();
+    attachTraybarListeners();
+    initShortcutsDialog();
+  });
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    exportBoard,
+    buildExportCanvas,
+    getBoardBackgroundColor,
+    drawWrappedText,
+    renderElementToCanvas
+  };
+}
+
